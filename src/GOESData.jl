@@ -25,6 +25,7 @@ struct L2Files{Q} <: DataSource
     quality::Q
     metadata::Dict{String, Any}
 end
+L2Files(pattern::AbstractString, metadata; kw...) = L2Files([typemin(DateTime) => pattern], metadata; kw...)
 L2Files(patterns::AbstractVector, metadata; quality = nothing) = L2Files(Pair{DateTime, FilePattern}[from => FilePattern(p) for (from, p) in patterns], quality, _attrs(metadata))
 
 # The parts `(a, b, x)` of `[t0, t1)` under each `from => x` of `schedule`, which holds until the next `from`.
@@ -186,14 +187,14 @@ _named(ds, k) = (v = ds[k]; DataVariable(_whole(v); name = k, metadata = Dict{St
 const CADENCE = Dict("avg1m" => "PT1M", "avg5m" => "PT5M", "flx1s" => "PT1S")
 const LICENSE = "These data may be redistributed and used without restriction."
 
-# XRS irradiances (`xrsb_flux`, `xrsb2_flux_observed`, …) by their channel's flag: `xrsb_flag` (`xrsb_flags` in the 1-s files).
+# XRS irradiances (`xrsb_flux`, `xrsb2_flux_observed`, …) by their channel's flag: `xrsb_flag` (`xrsb_flags` in the 1-s and GOES 8-12 files).
 function _xrsflag(name, names)
     m = match(r"^(xrs[ab]\d?)_flux", name)
     isnothing(m) && return nothing
     return something((k for k in (m[1] * "_flag", m[1] * "_flags") if k in names)..., nothing)
 end
 
-# NOAA's `good_data` excludes eclipses and bad data; it keeps interpolated samples.
+# NOAA's `good_data` excludes eclipses, bad data, saturation (GOES 8-12) and post-eclipse temperature recovery (GOES 13-15); it keeps interpolated samples.
 const XRS_QUALITY = Quality(_xrsflag, "good_data", true)
 # `b_quality` summarizes the field's quality in every frame: good, degraded or bad.
 const MAG_QUALITY = Quality((name, names) -> startswith(name, "b_") && name != "b_quality" && "b_quality" in names ? "b_quality" : nothing, "bad", false)
@@ -219,9 +220,90 @@ const XRS_METADATA = (;
     license = LICENSE,
 )
 
+const LEGACY_IDS = 8:15
+const LEGACY_METADATA = (;
+    source = "https://www.ncei.noaa.gov/products/goes-1-15/space-weather-instruments",
+    references = "Mothersbaugh, J., Machol, J., & Zetterlund, E. (2025). README for science-quality GOES 8-15 XRS data. NOAA NCEI. https://www.ncei.noaa.gov/data/goes-space-environment-monitor/access/science/xrs/GOES_1-15_XRS_Science-Quality_Data_Readme.pdf",
+    license = LICENSE,
+)
+
+# NCEI's reprocessed GOES 8-15 XRS 1-minute averages follow the GOES-R avg1m layout, with fewer variables.
+function _legacy_xrs(id)
+    g = lpad(id, 2, '0')
+    pattern = "https://www.ncei.noaa.gov/data/goes-space-environment-monitor/access/science/xrs/goes$g/xrsf-l2-avg1m_science/{t:yyyy}/{t:mm}/sci_xrsf-l2-avg1m_g$(g)_d{t:yyyymmdd}_v{version}.nc"
+    meta = merge(_attrs(LEGACY_METADATA), Dict("title" => "GOES-$id XRS avg1m", "platform" => "GOES-$id", "cadence" => "PT1M"))
+    return Dataset("GOES-$id XRS avg1m", L2Files(pattern, meta; quality = XRS_QUALITY); selectors = (; satellite = id, datatype = "avg1m"), metadata = meta)
+end
+
+# NCEI's primary XRS satellite from each time on, for the science-quality data: Table 11 of the GOES 8-15 XRS readme
+# (28 October 2025), matching Figure 1 of the GOES-R XRS L2 User's Guide (October 2026). The GOES Flare Report readme
+# (June 2026, Table 5) lists the operational designations instead: GOES-15 until 2019-12-09, GOES-10 in 2007-04..2008-02.
+const XRS_PRIMARY = [
+    DateTime(1995, 3, 1) => 8,
+    DateTime(2003, 4, 8, 15) => 10,
+    DateTime(2003, 5, 15, 15) => 12,
+    DateTime(2007, 1, 1) => 10,
+    DateTime(2007, 4, 12) => 11,
+    DateTime(2008, 2, 10, 16, 30) => 10,
+    DateTime(2009, 12, 1) => 14,
+    DateTime(2010, 10, 28) => 15,
+    DateTime(2012, 10, 23, 16) => 14,
+    DateTime(2012, 11, 19, 16, 31) => 15,
+    DateTime(2015, 5, 21, 18) => 14,
+    DateTime(2015, 6, 9, 16, 25) => 15,
+    DateTime(2016, 5, 3, 13) => 13,
+    DateTime(2016, 5, 12, 17, 30) => 14,
+    DateTime(2016, 6, 9, 17, 30) => 15,
+    DateTime(2017, 2, 7) => 16,
+    DateTime(2025, 4, 7) => 18,
+]
+
+struct PrimaryXRS <: DataSource
+    sources::Dict{Int, L2Files}
+    metadata::Dict{String, Any}
+end
+
+function SpaceDataModel.getdata(p::PrimaryXRS, t0::DateTime, t1::DateTime; mask = true, kw...)
+    parts = Tuple{L2Data, Int}[]
+    for (a, b, id) in _segments(XRS_PRIMARY, t0, t1)
+        paths = _files(p.sources[id], a, b; kw...)
+        isempty(paths) || push!(parts, (L2Data(p.sources[id], paths, a, b; mask), id))
+    end
+    return PrimaryData(p, parts)
+end
+
+struct PrimaryData <: LazyVariables
+    source::PrimaryXRS
+    parts::Vector{Tuple{L2Data, Int}}
+end
+
+Base.keys(::PrimaryData) = ["xrsa_flux", "xrsb_flux"]
+
+function _read(d::PrimaryData, name)
+    vars = [(part[name], id) for (part, id) in d.parts]
+    data = reduce(vcat, (parent(v) for (v, _) in vars); init = Float32[])
+    time = reduce(vcat, (SpaceDataModel.times(v) for (v, _) in vars); init = DateTime[])
+    satellite = reduce(vcat, (fill(id, length(v)) for (v, id) in vars); init = Int[])
+    channel = name == "xrsa_flux" ? "XRS-A (0.05-0.4 nm)" : "XRS-B (0.1-0.8 nm)"
+    metadata = merge(d.source.metadata, Dict{String, Any}("units" => "W/m2", "long_name" => "$channel irradiance of the primary GOES satellite"))
+    sat = DataVariable(satellite; name = "satellite", metadata = Dict{String, Any}("long_name" => "GOES satellite number"))
+    return DataVariable(data; time, coords = (1 => sat,), name, metadata)
+end
+
+const PRIMARY_METADATA = (;
+    title = "XRS avg1m of the primary GOES satellite",
+    source = LEGACY_METADATA.source * "; " * XRS_METADATA.source,
+    references = LEGACY_METADATA.references * "; " * XRS_METADATA.references,
+    license = LICENSE,
+    cadence = "PT1M",
+)
+
+const _XRS_ROWS = vcat(map(_legacy_xrs, LEGACY_IDS), _goesr("XRS", "xrsf", ("avg1m", "flx1s"); quality = XRS_QUALITY, metadata = XRS_METADATA))
+const _PRIMARY = PrimaryXRS(Dict(parse(Int, ds.selectors.satellite) => ds.source for ds in _XRS_ROWS if ds.selectors.datatype == "avg1m"), _attrs(PRIMARY_METADATA))
+
 const XRS = Registry(
-    "XRS", _goesr("XRS", "xrsf", ("avg1m", "flx1s"); quality = XRS_QUALITY, metadata = XRS_METADATA);
-    defaults = (; datatype = "avg1m")
+    "XRS", [Dataset("XRS primary avg1m", _PRIMARY; selectors = (; satellite = "primary", datatype = "avg1m"), metadata = _PRIMARY.metadata); _XRS_ROWS];
+    defaults = (; satellite = "primary", datatype = "avg1m")
 )
 
 const MPSH = Registry(

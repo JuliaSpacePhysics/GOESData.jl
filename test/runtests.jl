@@ -8,7 +8,7 @@ using Dates
     Aqua.test_all(GOESData)
 end
 
-@testset "GOES-R data" begin
+@testset "GOES data" begin
     @test_throws ArgumentError MAG[satellite = 15]
 
     # A midnight endpoint is exclusive
@@ -28,6 +28,14 @@ end
     @test isnan.(x) == (d["xrsb_flag"] .& 0x03 .!= 0)
     @test all(t -> Time(4) < Time(t) < Time(6), times(x)[isnan.(x)])
     @test !any(isnan, getdata(XRS[satellite = 16]["xrsb_flux"], Date(2020, 3, 20), Date(2020, 3, 21); mask = false))
+
+    # The primary satellite changed from GOES-16 to GOES-18 on 2025-04-07 00:00
+    x = getdata(XRS[]["xrsb_flux"], DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1))
+    @test coords(x, "satellite") == ifelse.(times(x) .< DateTime(2025, 4, 7), 16, 18) && length(x) == 120
+    test_dataset(XRS[], "xrsb_flux", DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1); empty = (DateTime(1980), DateTime(1981)))
+
+    # X9.3 flare of 2017-09-06 in GOES-15 operational data, which were scaled by 0.7 for XRS-B; science data are not
+    @test maximum(getdata(XRS[satellite = 15]["xrsb_flux"], DateTime(2017, 9, 6, 11), DateTime(2017, 9, 6, 13))) ≈ 9.3e-4 / 0.7 rtol = 0.02
 
     p = getdata(MPSH[satellite = 16]["AvgDiffProtonFlux"], Date(2020, 6, 1), DateTime(2020, 6, 1, 1))
     @test size(p) == (11, 5, 60) && size(coords(p, "DiffProtonEffectiveEnergy")) == (11, 5)
