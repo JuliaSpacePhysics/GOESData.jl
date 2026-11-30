@@ -2,11 +2,11 @@ module GOESData
 using SpaceDataModel: getdata, getmeta, available, times, coords, units
 export getdata, getmeta, available, times, coords, units
 using Dates
-using SpaceDataModel: SpaceDataModel, DataSource, DataVariable, Dataset, Registry, FilePattern, remotefiles, localize, parse_datetime
+using SpaceDataModel: SpaceDataModel, DataSource, DataVariable, Dataset, Registry, FilePattern, remotefiles, localize, resolve_url, parse_datetime
 using NCDatasets: NCDatasets, NCDataset, dimnames
 include("utils.jl")
 
-export XRS, MPSH, SGPS, MAG
+export XRS, MPSH, SGPS, MAG, FLARES, flareclass, flareflux
 
 const NGDC = "https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes"
 const GOESR_IDS = 16:19
@@ -330,5 +330,7 @@ const MAG = Registry(
         references = "Loto'aniu, P. T. M., Califf, S., Codrescu, S., & Singer, H. J. (2018). GOES-R Series Magnetometer (MAG) Level 2 Products [Dataset]. NOAA NCEI. https://doi.org/10.25921/H2TQ-PC59",
     )); defaults = (; datatype = "avg1m")
 )
+
+include("goesflares.jl")
 
 end

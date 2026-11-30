@@ -1,12 +1,13 @@
 # GOESData
 
-Space environment data of the Geostationary Operational Environmental Satellites (GOES).
-Exports `XRS`, `MPSH`, `SGPS`, `MAG`, and SpaceDataModel's `getdata`, `getmeta`, `available`, `times`, `coords`, `units`.
+Space environment data of the Geostationary Operational Environmental Satellites (GOES): solar X-ray irradiance, energetic particle fluxes, magnetic field, and NOAA's flare report.
 
 L2 products from [NOAA NCEI](https://www.ngdc.noaa.gov/stp/satellite/goes-r.html): science-quality for XRS and MPS-HI. Each instrument's datasets are selected by `satellite` and `datatype` (`keys(XRS)` lists them):
 
 ```julia
-using GOESData, Dates
+using GOESData  # XRS, MPSH, SGPS, MAG, FLARES, flareclass, flareflux,
+                # and SpaceDataModel's getdata, getmeta, available, times, coords, units
+using Dates
 
 t0, t1 = DateTime(2024, 5, 14), DateTime(2024, 5, 15)
 x = getdata(XRS[]["xrsb_flux"], t0, t1)                   # XRS-B of the primary satellite, 1-min, W/m^2
@@ -44,6 +45,38 @@ GOES-16 data end 2025-04-07 and GOES-17 data in 2023; GOES-18 and -19 are curren
 GOES 8–15 data (`XRS[satellite = 8…15]`) are NCEI's reprocessed science-quality 1-minute averages: true irradiances, as GOES-R's, without the legacy operational scaling (0.7 for XRS-B, 0.85 for XRS-A) — so the 2017-09-06 X9.3 flare is 1.33e-3 W/m² (X13) here. Remaining differences: GOES 8–15 XRS-A is about 0.78 of GOES-16's (NCEI suspects the older calibration); NCEI recommends GOES-13 only for gap filling; GOES 8–12 sit at their minimum irradiance outside flares in parts of 2007–2009. Only 1-minute averages are provided (no 2–3 s data).
 
 Not here: MAG 10 Hz data (CDAWeb `DN_MAGN-L2-HIRES_G08` … `_G19`, same files, via CDAWeb.jl); GOES-R EUVS and SUVI; per-satellite flare summaries (`xrsf-l2-flsum`).
+
+## Flare report
+
+```julia
+f = FLARES("2024-05-01", "2024-06-01")
+filter(r -> startswith(r.class, "X"), f)
+flareclass(8.688e-4), flareflux("M1.2")       # "X8.6", 1.2e-5
+```
+
+`FLARES` is NCEI's [GOES flare report](https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes/goes16/l2/docs/GOES_Flare_Report_ReadMe.pdf) (GOES-8 to -19, 1995 on, updated daily): one row per flare, from the primary satellite's science data where it saw the flare.
+`getdata(FLARES, t0, t1)` returns a `Vector` of `NamedTuple` rows, the flares whose `start` is in `[t0, t1)`, sorted by `start`.
+Times are UTC; absent values are `missing`.
+
+| Field | |
+|---|---|
+| `start`, `peak`, `stop` | 1-min resolution; `stop` is when the XRS-B flux has fallen halfway from peak to background (`missing`, e.g. when the next flare began first) |
+| `class` | NOAA class, e.g. `"X8.6"` |
+| `peak_flux` | 1-min XRS-B peak irradiance, W/m², to 4 significant digits |
+| `satellite` | GOES number |
+| `background_flux` | XRS-B at `start`, W/m² |
+| `fluence_to_peak`, `fluence` | XRS-B integrated from `start` to `peak`, to `stop`, J/m² |
+| `active_region` | NOAA region number, e.g. 13664 |
+| `swpc_lon`, `swpc_lat`, `swpc_location_source` | heliographic Stonyhurst location, degrees, from SWPC event reports, mostly optical observatories (`"HOL"`, `"LEA"`, …) |
+| `xrs_lon`, `xrs_lat`, `xrs_hpc_x`, `xrs_hpc_y` | GOES-R XRS location (2017 on, C-class and above): Stonyhurst degrees (on disk only), helioprojective arcsec |
+| `sequence` | position in a sequence of flares each starting before the previous ended |
+| `saturated` | XRS saturated at the peak (4 flares, 2001–2005): `peak_flux` is a lower bound |
+
+Classes before GOES-16 are those of the science data, not the scaled operational ones (see GOES 8–15 above).
+
+Cached locally; recent data are refreshed automatically, `getdata(...; update = true)` forces a download.
+
+`flareclass(flux)` is the class of a peak XRS-B irradiance in W/m², the mantissa truncated as NOAA does (`4.19e-5` is `"M4.1"`; `2.46e-3` is `"X24.6"`; below 1e-8, `"A0.5"`). `flareflux(class)` is its lower bound in W/m² (`"M1.2"` is `1.2e-5`, `"X"` is `1e-4`). For report rows, `class` is authoritative: NOAA classed the unrounded irradiance, so `flareclass(r.peak_flux)` is 0.1 higher for about 1% of rows.
 
 ## References
 

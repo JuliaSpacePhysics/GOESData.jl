@@ -37,6 +37,20 @@ end
     # X9.3 flare of 2017-09-06 in GOES-15 operational data, which were scaled by 0.7 for XRS-B; science data are not
     @test maximum(getdata(XRS[satellite = 15]["xrsb_flux"], DateTime(2017, 9, 6, 11), DateTime(2017, 9, 6, 13))) ≈ 9.3e-4 / 0.7 rtol = 0.02
 
+    # NCEI flare report: the X8.6 flare of 2024-05-14 from AR 13664
+    ev = FLARES(Date(2024, 5, 14), Date(2024, 5, 15))
+    @test issorted(ev; by = e -> e.start) && all(e -> Date(2024, 5, 14) <= e.start < Date(2024, 5, 15), ev)
+    x = only(filter(e -> e.class == "X8.6", ev))
+    @test (x.start, x.peak, x.stop) == (DateTime(2024, 5, 14, 16, 46), DateTime(2024, 5, 14, 16, 51), DateTime(2024, 5, 14, 17, 1))
+    @test x.peak_flux == 8.688e-4 && x.satellite == 16 && x.active_region == 13664
+    # SWPC's region "0003" of 2002-06-15 is AR 10003; AR 9997, numbered before AR 10000, flared on 2002-06-23
+    ar = Dict(r.start => r.active_region for r in FLARES(Date(2002, 6, 15), Date(2002, 6, 24)))
+    @test ar[DateTime(2002, 6, 15, 20, 51)] == 10003 && ar[DateTime(2002, 6, 23, 2, 9)] == 9997
+    # NOAA truncates: 4.19e-5 W/m^2 is M4.1
+    @test flareclass(4.19e-5) == "M4.1" && flareclass(4.1e-5) == "M4.1" && flareclass(x.peak_flux) == "X8.6" && flareclass(2.461e-3) == "X24.6"
+    @test flareflux("M1.2") == 1.2e-5 && flareflux("X") == 1.0e-4
+    @test_throws ArgumentError flareflux("Q1")
+
     p = getdata(MPSH[satellite = 16]["AvgDiffProtonFlux"], Date(2020, 6, 1), DateTime(2020, 6, 1, 1))
     @test size(p) == (11, 5, 60) && size(coords(p, "DiffProtonEffectiveEnergy")) == (11, 5)
 
