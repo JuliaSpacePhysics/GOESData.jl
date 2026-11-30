@@ -19,6 +19,7 @@ makedocs(;
     ),
     pages = [
         "Home" => "index.md",
+        "Example: X8.6 flare" => "example.md",
     ],
 )
 
