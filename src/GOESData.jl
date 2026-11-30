@@ -1,0 +1,3 @@
+module GOESData
+
+end

@@ -1,0 +1,10 @@
+name = "GOESData"
+uuid = "19623ef7-d15b-4c61-afa0-c555c1b685d4"
+version = "0.1.0"
+authors = ["Beforerr <zzj956959688@gmail.com> and contributors"]
+
+[workspace]
+projects = ["test", "docs"]
+
+[compat]
+julia = "1.10"
