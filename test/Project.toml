@@ -1,6 +1,8 @@
 [deps]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
 GOESData = "19623ef7-d15b-4c61-afa0-c555c1b685d4"
+SpaceDataModel = "0b37b92c-f0c5-4a52-bd5c-390dec20857c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [compat]

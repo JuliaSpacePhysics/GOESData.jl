@@ -1,3 +1,215 @@
 module GOESData
+using SpaceDataModel: getdata, getmeta, available, times, coords, units
+export getdata, getmeta, available, times, coords, units
+using Dates
+using SpaceDataModel: SpaceDataModel, DataSource, DataVariable, Dataset, Registry, FilePattern, remotefiles, localize, parse_datetime
+using NCDatasets: NCDatasets, NCDataset, dimnames
+include("utils.jl")
+
+export XRS, MPSH, SGPS, MAG
+
+const NGDC = "https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes"
+const GOESR_IDS = 16:19
+
+# Daily NetCDF files of one satellite's product, named by `patterns[i]` from its start time on.
+struct L2Files <: DataSource
+    patterns::Vector{Pair{DateTime, FilePattern}}
+    metadata::Dict{String, Any}
+end
+L2Files(patterns::AbstractVector, metadata) = L2Files(Pair{DateTime, FilePattern}[from => FilePattern(p) for (from, p) in patterns], _attrs(metadata))
+
+# The parts `(a, b, x)` of `[t0, t1)` under each `from => x` of `schedule`, which holds until the next `from`.
+function _segments(schedule, t0, t1)
+    t0, t1 = _datetime(t0), _datetime(t1)
+    parts = [(max(from, t0), min(i < length(schedule) ? first(schedule[i + 1]) : typemax(DateTime), t1), x) for (i, (from, x)) in enumerate(schedule)]
+    return filter(((a, b, _),) -> a < b, parts)
+end
+_datetime(t::AbstractString) = parse_datetime(t)
+_datetime(t) = DateTime(t)
+
+function _files(s::L2Files, t0, t1; update = false, kw...)
+    urls = reduce(vcat, (remotefiles(p, a, b; kw...) for (a, b, p) in _segments(s.patterns, t0, t1)); init = String[])
+    return isempty(urls) ? String[] : localize(urls; update)
+end
+
+function SpaceDataModel.getdata(s::L2Files, t0::DateTime, t1::DateTime; kw...)
+    paths = _files(s, t0, t1; kw...)
+    isempty(paths) && throw(ArgumentError("no $(s.metadata["title"]) files published over $t0 .. $t1; `available(ds, t0, t1)` lists the days published"))
+    return L2Data(s, paths, t0, t1)
+end
+
+SpaceDataModel.available(s::L2Files, t0, t1; kw...) =
+    reduce(vcat, (SpaceDataModel.available(p, a, b; kw...) for (a, b, p) in _segments(s.patterns, t0, t1)); init = DateTime[])
+
+# Variables by name, read when indexed, so a request for one reads only it, and no file stays open.
+# Subtypes define `keys` (a `Vector{String}`) and `_read(d, name)`.
+abstract type LazyVariables <: AbstractDict{String, DataVariable} end
+
+Base.length(d::LazyVariables) = length(keys(d))
+Base.haskey(d::LazyVariables, k::AbstractString) = k in keys(d)
+Base.get(d::LazyVariables, k::AbstractString, default) = haskey(d, k) ? d[k] : default
+Base.getindex(d::LazyVariables, k::AbstractString) = haskey(d, k) ? _read(d, String(k)) : throw(KeyError(k))
+function Base.iterate(d::LazyVariables, i = 1)
+    i > length(d) && return nothing
+    k = keys(d)[i]
+    return k => d[k], i + 1
+end
+
+struct L2Data <: LazyVariables
+    source::L2Files
+    paths::Vector{String}
+    t0::DateTime
+    t1::DateTime
+    names::Vector{String}
+end
+
+# Product versions within a range can differ in variables; files of one version (name but date) share them.
+function L2Data(s::L2Files, paths, t0, t1)
+    names = String[]
+    for path in unique(p -> replace(basename(p), r"_d\d{8}_" => "_"), paths)
+        NCDataset(path) do ds
+            t = _timevar(ds)
+            union!(names, (k for k in keys(ds) if k != t))
+        end
+    end
+    return L2Data(s, paths, t0, t1, names)
+end
+
+Base.keys(d::L2Data) = d.names
+
+# Fill values become NaN for floats; integer variables (flags, counts) keep their raw values.
+_decode(v, I) = _nan(v[I...])
+_decode(v::NCDatasets.CFVariable{<:Union{Integer, Missing}}, I) = v.var[I...]
+_nan(x) = x
+_nan(x::AbstractArray{T}) where {T} = (S = nonmissingtype(T); S <: AbstractFloat ? S[coalesce(y, S(NaN)) for y in x] : x)
+
+# Sample times are `time`, or in SGPS v1-v2 files `L2_SciData_TimeStamp`: found by their CF units "seconds since …".
+function _timevar(ds)
+    haskey(ds, "time") && return "time"
+    k = findfirst(k -> contains(string(get(ds[k].attrib, "units", "")), " since "), keys(ds))
+    isnothing(k) && throw(ArgumentError("$(NCDatasets.path(ds)) has no time variable"))
+    return keys(ds)[k]
+end
+
+# Indices of the file's samples in `[t0, t1)` later than `last`. A flx1s file can start just before
+# midnight, so a range ending at midnight misses that sample.
+function _samples(t, t0, t1, last)
+    idx = findall(x -> !ismissing(x) && t0 <= x < t1 && (isnothing(last) || x > last), t)
+    return idx, isempty(idx) ? last : t[idx[end]]
+end
+
+# Layout and attributes come from the first file holding `name`; files without it (other product versions) are gaps.
+function _read(d::L2Data, name)
+    D, metadata, dims, coords, none = NCDataset(d.paths[findfirst(p -> NCDataset(ds -> haskey(ds, name), p), d.paths)]) do ds
+        v = ds[name]
+        tdim = only(dimnames(ds[_timevar(ds)]))
+        D = findfirst(==(tdim), dimnames(v))
+        D, merge(d.source.metadata, Dict{String, Any}(v.attrib)), _dimcoords(ds, v, tdim), _auxcoords(ds, v, tdim),
+            isnothing(D) ? _whole(v) : _decode(v, ntuple(i -> i == D ? (1:0) : Colon(), ndims(v)))
+    end
+    isnothing(D) && return DataVariable(none; name, metadata)
+    times = DateTime[]
+    chunks = AbstractArray[none]
+    prev = nothing
+    for path in d.paths
+        NCDataset(path) do ds
+            haskey(ds, name) || return
+            t = ds[_timevar(ds)][:]
+            idx, prev = _samples(t, d.t0, d.t1, prev)
+            isempty(idx) && return
+            v = ds[name]
+            r = first(idx):idx[end]
+            x = _decode(v, ntuple(i -> i == D ? r : Colon(), ndims(v)))
+            push!(chunks, selectdim(x, D, idx .- (first(r) - 1)))
+            append!(times, t[idx])
+        end
+    end
+    return DataVariable(_catdim(chunks, D); time = D => times, dims, coords, name, metadata)
+end
+
+# `cat(chunks...; dims = D)` recurses over its arguments and overflows the stack at a few thousand daily files.
+function _catdim(chunks, D)
+    c = first(chunks)
+    n = sum(x -> size(x, D), chunks)
+    out = similar(c, mapreduce(eltype, promote_type, chunks), ntuple(i -> i == D ? n : size(c, i), ndims(c)))
+    i = 0
+    for x in chunks
+        k = size(x, D)
+        selectdim(out, D, (i + 1):(i + k)) .= x
+        i += k
+    end
+    return out
+end
+
+# CF coordinate variables (1-D, named as their dimension) of the non-time dimensions.
+function _dimcoords(ds, v, tdim)
+    return [i => _named(ds, dim) for (i, dim) in enumerate(dimnames(v)) if dim != tdim && haskey(ds, dim) && dimnames(ds[dim]) == (dim,)]
+end
+
+# Variables spanning exactly the non-time dimensions of `v`, e.g. the energies of each channel and telescope.
+function _auxcoords(ds, v, tdim)
+    vdims = dimnames(v)
+    rest = filter(!=(tdim), vdims)
+    isempty(rest) && return []
+    return [Tuple(findfirst(==(dim), vdims) for dim in dimnames(ds[k])) => _named(ds, k)
+        for k in keys(ds) if !(k in vdims) && !(tdim in dimnames(ds[k])) && Set(dimnames(ds[k])) == Set(rest)]
+end
+
+_whole(v) = ndims(v) == 0 ? fill(_decode(v, ())) : _decode(v, ntuple(_ -> Colon(), ndims(v)))
+_named(ds, k) = (v = ds[k]; DataVariable(_whole(v); name = k, metadata = Dict{String, Any}(v.attrib)))
+
+const CADENCE = Dict("avg1m" => "PT1M", "avg5m" => "PT5M", "flx1s" => "PT1S")
+const LICENSE = "These data may be redistributed and used without restriction."
+
+# Every GOES-R L2 product shares one layout. The instrument abbreviation repeats in the directory and
+# the file name; science-quality products carry a `_science` directory suffix and the `sci_` prefix.
+# `prefixes(datatype)` lists `from => prefix`: the file name prefix from each time on.
+function _goesr(instrument, stem, datatypes; science = true, prefixes = Returns([typemin(DateTime) => science ? "sci" : "dn"]), metadata)
+    rows = Dataset[]
+    for id in GOESR_IDS, datatype in datatypes
+        dir = science ? "$stem-l2-$(datatype)_science" : "$stem-l2-$datatype"
+        patterns = [from => "$NGDC/goes$id/l2/data/$dir/{t:yyyy}/{t:mm}/$(prefix)_$stem-l2-$(datatype)_g$(id)_d{t:yyyymmdd}_v{version}.nc" for (from, prefix) in prefixes(datatype)]
+        meta = merge(_attrs(metadata), Dict("title" => "GOES-$id $instrument $datatype", "platform" => "GOES-$id", "cadence" => CADENCE[datatype]))
+        source = L2Files(patterns, meta)
+        push!(rows, Dataset("GOES-$id $instrument $datatype", source; selectors = (; satellite = id, datatype), metadata = meta))
+    end
+    return rows
+end
+
+const XRS_METADATA = (;
+    source = "https://www.ncei.noaa.gov/products/goes-r-extreme-ultraviolet-xray-irradiance",
+    references = "Machol, J. L., et al. (2026). GOES-R Series X-Ray Sensor (XRS): 2. On-orbit measurements and calibrations. Journal of Geophysical Research: Space Physics, 131, e2026JA035181. https://doi.org/10.1029/2026JA035181",
+    license = LICENSE,
+)
+
+const XRS = Registry(
+    "XRS", _goesr("XRS", "xrsf", ("avg1m", "flx1s"); metadata = XRS_METADATA);
+    defaults = (; datatype = "avg1m")
+)
+
+const MPSH = Registry(
+    "MPSH", _goesr("MPS-HI", "mpsh", ("avg1m", "avg5m"); metadata = (;
+        source = "https://www.ncei.noaa.gov/products/goes-r-space-environment-in-situ", doi = "10.25921/WC4V-EW90", license = LICENSE,
+        references = "Kress, B. T., Rodriguez, J. V., & Codrescu, S. (2018). GOES-R Series Space Environment In-Situ Suite (SEISS) Level 2 Products [Dataset]. NOAA NCEI. https://doi.org/10.25921/WC4V-EW90",
+    )); defaults = (; datatype = "avg1m")
+)
+
+# NCEI's SGPS directories hold `dn_` avg1m files (v1-v2) until 2022-04-30 and `sci_` files (v3) from 2022-04-25;
+# avg5m files are all `sci_` (v1-v3). The versions differ in variables and time variable.
+const SGPS_PREFIXES = Dict("avg1m" => [typemin(DateTime) => "dn", DateTime(2022, 4, 25) => "sci"], "avg5m" => [typemin(DateTime) => "sci"])
+
+const SGPS = Registry(
+    "SGPS", _goesr("SGPS", "sgps", ("avg1m", "avg5m"); science = false, prefixes = dt -> SGPS_PREFIXES[dt], metadata = (;
+        source = "https://www.ncei.noaa.gov/products/goes-r-space-environment-in-situ", doi = "10.25921/WC4V-EW90", license = LICENSE,
+        references = "Kress, B. T., et al. (2021). Observations from NOAA's newest solar proton sensor. Space Weather, 19, e2021SW002750. https://doi.org/10.1029/2021SW002750",
+    )); defaults = (; datatype = "avg1m")
+)
+
+const MAG = Registry(
+    "MAG", _goesr("MAG", "magn", ("avg1m",); science = false, metadata = (;
+        source = "https://www.ncei.noaa.gov/products/goes-r-magnetometer", doi = "10.25921/H2TQ-PC59", license = LICENSE,
+        references = "Loto'aniu, P. T. M., Califf, S., Codrescu, S., & Singer, H. J. (2018). GOES-R Series Magnetometer (MAG) Level 2 Products [Dataset]. NOAA NCEI. https://doi.org/10.25921/H2TQ-PC59",
+    )); defaults = (; datatype = "avg1m")
+)
 
 end

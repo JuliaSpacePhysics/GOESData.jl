@@ -1,7 +1,37 @@
 using GOESData
+using SpaceDataModel.Testing: test_dataset
 using Test
 using Aqua
+using Dates
 
 @testset "Aqua" begin
     Aqua.test_all(GOESData)
+end
+
+@testset "GOES-R data" begin
+    @test_throws ArgumentError MAG[satellite = 15]
+
+    # A midnight endpoint is exclusive
+    @test length(getdata(MAG[satellite = 16]["b_total"], Date(2020, 6, 1), Date(2020, 6, 3))) == 2880
+
+    # X8.6 flare of 2024-05-14: peak 8.688e-4 W/m^2 at 16:51 in the NCEI flare report
+    t0, t1 = DateTime(2024, 5, 14, 16), DateTime(2024, 5, 14, 18)
+    test_dataset(XRS[satellite = 16], "xrsb_flux", t0, t1)
+    b = getdata(XRS[satellite = 16]["xrsb_flux"], t0, t1)
+    @test times(b)[argmax(b)] == DateTime(2024, 5, 14, 16, 51)
+    @test maximum(b) ≈ 8.688e-4 rtol = 1.0e-3
+    @test units(b) == "W/m2"
+
+    p = getdata(MPSH[satellite = 16]["AvgDiffProtonFlux"], Date(2020, 6, 1), DateTime(2020, 6, 1, 1))
+    @test size(p) == (11, 5, 60) && size(coords(p, "DiffProtonEffectiveEnergy")) == (11, 5)
+
+    # SGPS avg1m: `dn_` files (v1-v2, time `L2_SciData_TimeStamp`) until 2022-04-24, `sci_` (v3, time `time`, alphas) after
+    test_dataset(SGPS[satellite = 18], "AvgDiffProtonFlux", DateTime(2024, 5, 11), DateTime(2024, 5, 11, 2))
+    test_dataset(SGPS[satellite = 16], "AvgDiffProtonFlux", DateTime(2021, 10, 28, 15), DateTime(2021, 10, 28, 17))
+    d = getdata(SGPS[satellite = 16], Date(2022, 4, 24), Date(2022, 4, 26))
+    @test size(d["AvgDiffProtonFlux"]) == (13, 2, 2880) && first(times(d["AvgDiffAlphaFlux"])) == DateTime(2022, 4, 25)
+
+    # Concatenating one chunk per daily file of a solar cycle
+    chunks = [fill(Float32(i), 2, 3, 1) for i in 1:3000]
+    @test GOESData._catdim(chunks, 3) == reshape(repeat(1:3000; inner = 6), 2, 3, 3000)
 end
