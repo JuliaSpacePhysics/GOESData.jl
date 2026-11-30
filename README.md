@@ -12,6 +12,7 @@ t0, t1 = DateTime(2024, 5, 14), DateTime(2024, 5, 15)
 d = getdata(XRS[satellite = 16, datatype = "flx1s"], t0, t1)     # one satellite: all variables, by name
 keys(d), d["xrsa_flux"]
 getdata(MAG[satellite = 18]["b_gsm"], t0, t1)                    # 3 × ntimes, nT
+getdata(XRS[satellite = 16]["xrsb_flux"], t0, t1; mask = false)  # keep samples NOAA flags as bad
 ```
 
 | Instrument | `satellite` | `datatype` | Main variables |
@@ -25,6 +26,10 @@ GOES-16 data end 2025-04-07 and GOES-17 data in 2023; GOES-18 and -19 are curren
 
 - **Variables**: NOAA's names and axis order, time last. Times are sample (averaging interval) starts. Metadata are NOAA's file attributes (`units`, `long_name`, `flag_meanings`, …) plus `source`, `references`, `doi`, `license`, `cadence`, `platform`. Per-channel quantities, such as the energies `DiffProtonEffectiveEnergy` (channel × telescope), are `coords(v, name)`. A variable missing from some product versions is a gap over those days (e.g. SGPS alphas before 2022-04-25).
 - **Missing data**: float fill values are `NaN`; integer variables (flags, counts) are raw, their fill value in `_FillValue`. Unpublished days are gaps; a range without any published file throws `ArgumentError` (`available(ds, t0, t1)` lists published days).
+- **Quality**: by default, samples NOAA flags as bad are `NaN` (`mask = false` keeps them):
+  - XRS irradiances (`xrsb_flux`, `xrsb2_flux_observed`, …) unless their channel's flag (`xrsb_flag`, or `xrsb_flags`) is NOAA's `good_data`: eclipse and bad data for GOES-R `avg1m` (interpolated samples are kept); any flag for `flx1s` (eclipse, particle spike, calibration, off-point, …).
+  - MAG `b_*` where `b_quality` is bad; degraded samples, e.g. arcjet firings, are kept.
+  - MPSH and SGPS: none; their averages already exclude invalid 1-s samples, and `*DQF*Sum` count flagged ones.
 - **Electron contamination** of GOES-R XRS is removed in `avg1m` `xrs*_flux` (`*_observed` is uncorrected, `*_electrons` the estimate); `electron_correction_flag` marks where it is significant. GOES-R XRS is not corrected for protons during strong SEP events.
 
 Not here: MAG 10 Hz data (CDAWeb `DN_MAGN-L2-HIRES_G08` … `_G19`, same files, via CDAWeb.jl); GOES-R EUVS and SUVI; per-satellite flare summaries (`xrsf-l2-flsum`).

@@ -11,12 +11,21 @@ export XRS, MPSH, SGPS, MAG
 const NGDC = "https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes"
 const GOESR_IDS = 16:19
 
+# Samples of variable `v` are bad where its flag variable `flag(v, names)` (`nothing`: none) has the CF flag `meaning`
+# (`good = false`) or lacks it (`good = true`).
+struct Quality{F}
+    flag::F
+    meaning::String
+    good::Bool
+end
+
 # Daily NetCDF files of one satellite's product, named by `patterns[i]` from its start time on.
-struct L2Files <: DataSource
+struct L2Files{Q} <: DataSource
     patterns::Vector{Pair{DateTime, FilePattern}}
+    quality::Q
     metadata::Dict{String, Any}
 end
-L2Files(patterns::AbstractVector, metadata) = L2Files(Pair{DateTime, FilePattern}[from => FilePattern(p) for (from, p) in patterns], _attrs(metadata))
+L2Files(patterns::AbstractVector, metadata; quality = nothing) = L2Files(Pair{DateTime, FilePattern}[from => FilePattern(p) for (from, p) in patterns], quality, _attrs(metadata))
 
 # The parts `(a, b, x)` of `[t0, t1)` under each `from => x` of `schedule`, which holds until the next `from`.
 function _segments(schedule, t0, t1)
@@ -32,10 +41,10 @@ function _files(s::L2Files, t0, t1; update = false, kw...)
     return isempty(urls) ? String[] : localize(urls; update)
 end
 
-function SpaceDataModel.getdata(s::L2Files, t0::DateTime, t1::DateTime; kw...)
+function SpaceDataModel.getdata(s::L2Files, t0::DateTime, t1::DateTime; mask = true, kw...)
     paths = _files(s, t0, t1; kw...)
     isempty(paths) && throw(ArgumentError("no $(s.metadata["title"]) files published over $t0 .. $t1; `available(ds, t0, t1)` lists the days published"))
-    return L2Data(s, paths, t0, t1)
+    return L2Data(s, paths, t0, t1; mask)
 end
 
 SpaceDataModel.available(s::L2Files, t0, t1; kw...) =
@@ -60,11 +69,12 @@ struct L2Data <: LazyVariables
     paths::Vector{String}
     t0::DateTime
     t1::DateTime
+    mask::Bool
     names::Vector{String}
 end
 
 # Product versions within a range can differ in variables; files of one version (name but date) share them.
-function L2Data(s::L2Files, paths, t0, t1)
+function L2Data(s::L2Files, paths, t0, t1; mask = true)
     names = String[]
     for path in unique(p -> replace(basename(p), r"_d\d{8}_" => "_"), paths)
         NCDataset(path) do ds
@@ -72,7 +82,7 @@ function L2Data(s::L2Files, paths, t0, t1)
             union!(names, (k for k in keys(ds) if k != t))
         end
     end
-    return L2Data(s, paths, t0, t1, names)
+    return L2Data(s, paths, t0, t1, mask, names)
 end
 
 Base.keys(d::L2Data) = d.names
@@ -108,6 +118,7 @@ function _read(d::L2Data, name)
             isnothing(D) ? _whole(v) : _decode(v, ntuple(i -> i == D ? (1:0) : Colon(), ndims(v)))
     end
     isnothing(D) && return DataVariable(none; name, metadata)
+    q = d.source.quality
     times = DateTime[]
     chunks = AbstractArray[none]
     prev = nothing
@@ -120,6 +131,8 @@ function _read(d::L2Data, name)
             v = ds[name]
             r = first(idx):idx[end]
             x = _decode(v, ntuple(i -> i == D ? r : Colon(), ndims(v)))
+            flag = d.mask && !isnothing(q) ? q.flag(name, keys(ds)) : nothing
+            isnothing(flag) || _mask!(x, D, _isbad(q, ds[flag], r))
             push!(chunks, selectdim(x, D, idx .- (first(r) - 1)))
             append!(times, t[idx])
         end
@@ -141,6 +154,18 @@ function _catdim(chunks, D)
     return out
 end
 
+function _isbad(q::Quality, flag, r)
+    a = flag.attrib
+    i = findfirst(==(q.meaning), split(a["flag_meanings"]))
+    isnothing(i) && throw(ArgumentError("$(NCDatasets.name(flag)) has no flag meaning $(q.meaning)"))
+    value = a["flag_values"][i]
+    m = haskey(a, "flag_masks") ? a["flag_masks"][i] : ~zero(value)
+    return [(x & m == value) != q.good for x in flag.var[r]]
+end
+
+_mask!(x::AbstractArray{<:AbstractFloat}, D, bad) = (selectdim(x, D, bad) .= NaN; x)
+_mask!(x, D, bad) = x
+
 # CF coordinate variables (1-D, named as their dimension) of the non-time dimensions.
 function _dimcoords(ds, v, tdim)
     return [i => _named(ds, dim) for (i, dim) in enumerate(dimnames(v)) if dim != tdim && haskey(ds, dim) && dimnames(ds[dim]) == (dim,)]
@@ -161,16 +186,28 @@ _named(ds, k) = (v = ds[k]; DataVariable(_whole(v); name = k, metadata = Dict{St
 const CADENCE = Dict("avg1m" => "PT1M", "avg5m" => "PT5M", "flx1s" => "PT1S")
 const LICENSE = "These data may be redistributed and used without restriction."
 
+# XRS irradiances (`xrsb_flux`, `xrsb2_flux_observed`, …) by their channel's flag: `xrsb_flag` (`xrsb_flags` in the 1-s files).
+function _xrsflag(name, names)
+    m = match(r"^(xrs[ab]\d?)_flux", name)
+    isnothing(m) && return nothing
+    return something((k for k in (m[1] * "_flag", m[1] * "_flags") if k in names)..., nothing)
+end
+
+# NOAA's `good_data` excludes eclipses and bad data; it keeps interpolated samples.
+const XRS_QUALITY = Quality(_xrsflag, "good_data", true)
+# `b_quality` summarizes the field's quality in every frame: good, degraded or bad.
+const MAG_QUALITY = Quality((name, names) -> startswith(name, "b_") && name != "b_quality" && "b_quality" in names ? "b_quality" : nothing, "bad", false)
+
 # Every GOES-R L2 product shares one layout. The instrument abbreviation repeats in the directory and
 # the file name; science-quality products carry a `_science` directory suffix and the `sci_` prefix.
 # `prefixes(datatype)` lists `from => prefix`: the file name prefix from each time on.
-function _goesr(instrument, stem, datatypes; science = true, prefixes = Returns([typemin(DateTime) => science ? "sci" : "dn"]), metadata)
+function _goesr(instrument, stem, datatypes; science = true, prefixes = Returns([typemin(DateTime) => science ? "sci" : "dn"]), quality = nothing, metadata)
     rows = Dataset[]
     for id in GOESR_IDS, datatype in datatypes
         dir = science ? "$stem-l2-$(datatype)_science" : "$stem-l2-$datatype"
         patterns = [from => "$NGDC/goes$id/l2/data/$dir/{t:yyyy}/{t:mm}/$(prefix)_$stem-l2-$(datatype)_g$(id)_d{t:yyyymmdd}_v{version}.nc" for (from, prefix) in prefixes(datatype)]
         meta = merge(_attrs(metadata), Dict("title" => "GOES-$id $instrument $datatype", "platform" => "GOES-$id", "cadence" => CADENCE[datatype]))
-        source = L2Files(patterns, meta)
+        source = L2Files(patterns, meta; quality)
         push!(rows, Dataset("GOES-$id $instrument $datatype", source; selectors = (; satellite = id, datatype), metadata = meta))
     end
     return rows
@@ -183,7 +220,7 @@ const XRS_METADATA = (;
 )
 
 const XRS = Registry(
-    "XRS", _goesr("XRS", "xrsf", ("avg1m", "flx1s"); metadata = XRS_METADATA);
+    "XRS", _goesr("XRS", "xrsf", ("avg1m", "flx1s"); quality = XRS_QUALITY, metadata = XRS_METADATA);
     defaults = (; datatype = "avg1m")
 )
 
@@ -206,7 +243,7 @@ const SGPS = Registry(
 )
 
 const MAG = Registry(
-    "MAG", _goesr("MAG", "magn", ("avg1m",); science = false, metadata = (;
+    "MAG", _goesr("MAG", "magn", ("avg1m",); science = false, quality = MAG_QUALITY, metadata = (;
         source = "https://www.ncei.noaa.gov/products/goes-r-magnetometer", doi = "10.25921/H2TQ-PC59", license = LICENSE,
         references = "Loto'aniu, P. T. M., Califf, S., Codrescu, S., & Singer, H. J. (2018). GOES-R Series Magnetometer (MAG) Level 2 Products [Dataset]. NOAA NCEI. https://doi.org/10.25921/H2TQ-PC59",
     )); defaults = (; datatype = "avg1m")

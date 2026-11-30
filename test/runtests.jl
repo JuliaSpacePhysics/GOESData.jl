@@ -22,6 +22,13 @@ end
     @test maximum(b) ≈ 8.688e-4 rtol = 1.0e-3
     @test units(b) == "W/m2"
 
+    # Equinox: GOES-16 is in Earth's shadow around 05 UT; NOAA flags eclipse (bit 1) and bad data (bit 2) as not good_data
+    d = getdata(XRS[satellite = 16], Date(2020, 3, 20), Date(2020, 3, 21))
+    x = d["xrsb_flux"]
+    @test isnan.(x) == (d["xrsb_flag"] .& 0x03 .!= 0)
+    @test all(t -> Time(4) < Time(t) < Time(6), times(x)[isnan.(x)])
+    @test !any(isnan, getdata(XRS[satellite = 16]["xrsb_flux"], Date(2020, 3, 20), Date(2020, 3, 21); mask = false))
+
     p = getdata(MPSH[satellite = 16]["AvgDiffProtonFlux"], Date(2020, 6, 1), DateTime(2020, 6, 1, 1))
     @test size(p) == (11, 5, 60) && size(coords(p, "DiffProtonEffectiveEnergy")) == (11, 5)
 
