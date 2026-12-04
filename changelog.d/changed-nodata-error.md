@@ -1,0 +1,1 @@
+- `getdata` throws `SpaceDataModel.NoDataError` (was `ArgumentError`) when no file is published in the time range.

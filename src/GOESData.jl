@@ -2,9 +2,9 @@ module GOESData
 using SpaceDataModel: getdata, getmeta, available, times, coords, units
 export getdata, getmeta, available, times, coords, units
 using Dates
-using SpaceDataModel: SpaceDataModel, DataSource, DataVariable, Dataset, Registry, FilePattern, remotefiles, localize, resolve_url, parse_datetime, datadir
+using SpaceDataModel: SpaceDataModel, DataSource, DataVariable, Dataset, Archive, Registry, FilePattern, trygetdata, remotefiles, localize, resolve_url, datadir
 using NCDatasets: NCDatasets, NCDataset, dimnames
-include("utils.jl")
+_attrs(kv) = Dict{String, Any}(String(k) => v for (k, v) in pairs(kv))
 
 export XRS, MPSH, SGPS, MAG, FLARES, flareclass, flareflux
 
@@ -19,37 +19,18 @@ struct Quality{F}
     good::Bool
 end
 
-# Daily NetCDF files of one satellite's product, named by `patterns[i]` from its start time on.
-struct L2Files{Q} <: DataSource
-    patterns::Vector{Pair{DateTime, FilePattern}}
+# Reader for daily L2 NetCDF files, carrying quality flagging and dataset metadata into `L2Data`.
+struct L2Reader{Q}
     quality::Q
     metadata::Dict{String, Any}
 end
-L2Files(pattern::AbstractString, metadata; kw...) = L2Files([typemin(DateTime) => pattern], metadata; kw...)
-L2Files(patterns::AbstractVector, metadata; quality = nothing) = L2Files(Pair{DateTime, FilePattern}[from => FilePattern(p) for (from, p) in patterns], quality, _attrs(metadata))
+(r::L2Reader)(paths, t0, t1; mask = true) = L2Data(r, paths, t0, t1; mask)
 
 # The parts `(a, b, x)` of `[t0, t1)` under each `from => x` of `schedule`, which holds until the next `from`.
-function _segments(schedule, t0, t1)
-    t0, t1 = _datetime(t0), _datetime(t1)
+function _segments(schedule, t0::DateTime, t1::DateTime)
     parts = [(max(from, t0), min(i < length(schedule) ? first(schedule[i + 1]) : typemax(DateTime), t1), x) for (i, (from, x)) in enumerate(schedule)]
     return filter(((a, b, _),) -> a < b, parts)
 end
-_datetime(t::AbstractString) = parse_datetime(t)
-_datetime(t) = DateTime(t)
-
-function _files(s::L2Files, t0, t1; update = false, kw...)
-    urls = reduce(vcat, (remotefiles(p, a, b; kw...) for (a, b, p) in _segments(s.patterns, t0, t1)); init = String[])
-    return isempty(urls) ? String[] : localize(urls; update)
-end
-
-function SpaceDataModel.getdata(s::L2Files, t0::DateTime, t1::DateTime; mask = true, kw...)
-    paths = _files(s, t0, t1; kw...)
-    isempty(paths) && throw(ArgumentError("no $(s.metadata["title"]) files published over $t0 .. $t1; `available(ds, t0, t1)` lists the days published"))
-    return L2Data(s, paths, t0, t1; mask)
-end
-
-SpaceDataModel.available(s::L2Files, t0, t1; kw...) =
-    reduce(vcat, (SpaceDataModel.available(p, a, b; kw...) for (a, b, p) in _segments(s.patterns, t0, t1)); init = DateTime[])
 
 # Variables by name, read when indexed, so a request for one reads only it, and no file stays open.
 # Subtypes define `keys` (a `Vector{String}`) and `_read(d, name)`.
@@ -66,7 +47,7 @@ function Base.iterate(d::LazyVariables, i = 1)
 end
 
 struct L2Data <: LazyVariables
-    source::L2Files
+    reader::L2Reader
     paths::Vector{String}
     t0::DateTime
     t1::DateTime
@@ -75,7 +56,7 @@ struct L2Data <: LazyVariables
 end
 
 # Product versions within a range can differ in variables; files of one version (name but date) share them.
-function L2Data(s::L2Files, paths, t0, t1; mask = true)
+function L2Data(r::L2Reader, paths, t0, t1; mask = true)
     names = String[]
     for path in unique(p -> replace(basename(p), r"_d\d{8}_" => "_"), paths)
         NCDataset(path) do ds
@@ -83,7 +64,7 @@ function L2Data(s::L2Files, paths, t0, t1; mask = true)
             union!(names, (k for k in keys(ds) if k != t))
         end
     end
-    return L2Data(s, paths, t0, t1, mask, names)
+    return L2Data(r, paths, t0, t1, mask, names)
 end
 
 Base.keys(d::L2Data) = d.names
@@ -115,11 +96,11 @@ function _read(d::L2Data, name)
         v = ds[name]
         tdim = only(dimnames(ds[_timevar(ds)]))
         D = findfirst(==(tdim), dimnames(v))
-        D, merge(d.source.metadata, Dict{String, Any}(v.attrib)), _dimcoords(ds, v, tdim), _auxcoords(ds, v, tdim),
+        D, merge(d.reader.metadata, Dict{String, Any}(v.attrib)), _dimcoords(ds, v, tdim), _auxcoords(ds, v, tdim),
             isnothing(D) ? _whole(v) : _decode(v, ntuple(i -> i == D ? (1:0) : Colon(), ndims(v)))
     end
     isnothing(D) && return DataVariable(none; name, metadata)
-    q = d.source.quality
+    q = d.reader.quality
     times = DateTime[]
     chunks = AbstractArray[none]
     prev = nothing
@@ -201,15 +182,13 @@ const MAG_QUALITY = Quality((name, names) -> startswith(name, "b_") && name != "
 
 # Every GOES-R L2 product shares one layout. The instrument abbreviation repeats in the directory and
 # the file name; science-quality products carry a `_science` directory suffix and the `sci_` prefix.
-# `prefixes(datatype)` lists `from => prefix`: the file name prefix from each time on.
-function _goesr(instrument, stem, datatypes; science = true, prefixes = Returns([typemin(DateTime) => science ? "sci" : "dn"]), quality = nothing, metadata)
+function _goesr(instrument, stem, datatypes; science = true, prefix = science ? "sci" : "dn", quality = nothing, metadata)
     rows = Dataset[]
     for id in GOESR_IDS, datatype in datatypes
         dir = science ? "$stem-l2-$(datatype)_science" : "$stem-l2-$datatype"
-        patterns = [from => "$NGDC/goes$id/l2/data/$dir/{t:yyyy}/{t:mm}/$(prefix)_$stem-l2-$(datatype)_g$(id)_d{t:yyyymmdd}_v{version}.nc" for (from, prefix) in prefixes(datatype)]
+        pattern = FilePattern("$NGDC/goes$id/l2/data/$dir/{t:yyyy}/{t:mm}/$(prefix)_$stem-l2-$(datatype)_g$(id)_d{t:yyyymmdd}_v{version}.nc")
         meta = merge(_attrs(metadata), Dict("title" => "GOES-$id $instrument $datatype", "platform" => "GOES-$id", "cadence" => CADENCE[datatype]))
-        source = L2Files(patterns, meta; quality)
-        push!(rows, Dataset("GOES-$id $instrument $datatype", source; selectors = (; satellite = id, datatype), metadata = meta))
+        push!(rows, Dataset("GOES-$id $instrument $datatype", Archive(pattern, L2Reader(quality, meta)); selectors = (; satellite = id, datatype), metadata = meta))
     end
     return rows
 end
@@ -230,9 +209,9 @@ const LEGACY_METADATA = (;
 # NCEI's reprocessed GOES 8-15 XRS 1-minute averages follow the GOES-R avg1m layout, with fewer variables.
 function _legacy_xrs(id)
     g = lpad(id, 2, '0')
-    pattern = "https://www.ncei.noaa.gov/data/goes-space-environment-monitor/access/science/xrs/goes$g/xrsf-l2-avg1m_science/{t:yyyy}/{t:mm}/sci_xrsf-l2-avg1m_g$(g)_d{t:yyyymmdd}_v{version}.nc"
+    pattern = FilePattern("https://www.ncei.noaa.gov/data/goes-space-environment-monitor/access/science/xrs/goes$g/xrsf-l2-avg1m_science/{t:yyyy}/{t:mm}/sci_xrsf-l2-avg1m_g$(g)_d{t:yyyymmdd}_v{version}.nc")
     meta = merge(_attrs(LEGACY_METADATA), Dict("title" => "GOES-$id XRS avg1m", "platform" => "GOES-$id", "cadence" => "PT1M"))
-    return Dataset("GOES-$id XRS avg1m", L2Files(pattern, meta; quality = XRS_QUALITY); selectors = (; satellite = id, datatype = "avg1m"), metadata = meta)
+    return Dataset("GOES-$id XRS avg1m", Archive(pattern, L2Reader(XRS_QUALITY, meta)); selectors = (; satellite = id, datatype = "avg1m"), metadata = meta)
 end
 
 # NCEI's primary and secondary XRS satellites from 1995-03 on, for science-quality data (GOES 8-19):
@@ -279,31 +258,29 @@ function _project_schedule(schedule, f, sources)
 end
 
 struct ScheduledXRS <: DataSource
-    sources::Dict{Int, L2Files}
+    sources::Dict{Int, Archive}
     schedule::Vector{Pair{DateTime, Union{Int, Nothing}}}
     role::String
     metadata::Dict{String, Any}
 end
 
-function SpaceDataModel.getdata(s::ScheduledXRS, t0::DateTime, t1::DateTime; mask = true, kw...)
+_scheduled_sources(s::ScheduledXRS, t0, t1) =
+    ((a, b, id, s.sources[id]) for (a, b, id) in _segments(s.schedule, t0, t1) if !isnothing(id))
+
+function SpaceDataModel.getdata(s::ScheduledXRS, t0::DateTime, t1::DateTime; kw...)
     parts = Tuple{L2Data, Int}[]
-    for (a, b, id) in _segments(s.schedule, t0, t1)
-        isnothing(id) && continue
-        src = s.sources[id]
-        paths = _files(src, a, b; kw...)
-        isempty(paths) || push!(parts, (L2Data(src, paths, a, b; mask), id))
+    for (a, b, id, src) in _scheduled_sources(s, t0, t1)
+        part = trygetdata(src, a, b; kw...)
+        isnothing(part) || push!(parts, (part, id))
     end
     return ScheduledData(s, parts)
 end
 
-function SpaceDataModel.available(s::ScheduledXRS, t0, t1; kw...)
-    days = DateTime[]
-    for (a, b, id) in _segments(s.schedule, t0, t1)
-        isnothing(id) && continue
-        append!(days, SpaceDataModel.available(s.sources[id], a, b; kw...))
-    end
-    return unique!(days)
-end
+SpaceDataModel.available(s::ScheduledXRS, t0::DateTime, t1::DateTime; kw...) =
+    unique!(reduce(vcat, (SpaceDataModel.available(src, a, b; kw...) for (a, b, _, src) in _scheduled_sources(s, t0, t1)); init = DateTime[]))
+
+SpaceDataModel.remotefiles(s::ScheduledXRS, t0::DateTime, t1::DateTime; kw...) =
+    unique!(reduce(vcat, (remotefiles(src, a, b; kw...) for (a, b, _, src) in _scheduled_sources(s, t0, t1)); init = String[]))
 
 struct ScheduledData <: LazyVariables
     source::ScheduledXRS
@@ -324,8 +301,9 @@ function _read(d::ScheduledData, name)
 end
 
 const _XRS_ROWS = vcat(map(_legacy_xrs, LEGACY_IDS), _goesr("XRS", "xrsf", ("avg1m", "flx1s"); quality = XRS_QUALITY, metadata = XRS_METADATA))
+
 function _scheduled_xrs(role, f, datatype)
-    sources = Dict(parse(Int, ds.selectors.satellite) => ds.source for ds in _XRS_ROWS if ds.selectors.datatype == datatype)
+    sources = Dict{Int, Archive}(parse(Int, ds.selectors.satellite) => ds.source for ds in _XRS_ROWS if ds.selectors.datatype == datatype)
     schedule = _project_schedule(XRS_SCHEDULE, f, sources)
     meta = _attrs((;
         title = "XRS $datatype of the $role GOES satellite",
@@ -354,10 +332,8 @@ const MPSH = Registry(
 
 # NCEI's SGPS directories hold `dn_` avg1m files (v1-v2) until 2022-04-30 and `sci_` files (v3) from 2022-04-25;
 # avg5m files are all `sci_` (v1-v3). The versions differ in variables and time variable.
-const SGPS_PREFIXES = Dict("avg1m" => [typemin(DateTime) => "dn", DateTime(2022, 4, 25) => "sci"], "avg5m" => [typemin(DateTime) => "sci"])
-
 const SGPS = Registry(
-    "SGPS", _goesr("SGPS", "sgps", ("avg1m", "avg5m"); science = false, prefixes = dt -> SGPS_PREFIXES[dt], metadata = (;
+    "SGPS", _goesr("SGPS", "sgps", ("avg1m", "avg5m"); science = false, prefix = "{sci,dn}", metadata = (;
         source = "https://www.ncei.noaa.gov/products/goes-r-space-environment-in-situ", doi = "10.25921/WC4V-EW90", license = LICENSE,
         references = "Kress, B. T., et al. (2021). Observations from NOAA's newest solar proton sensor. Space Weather, 19, e2021SW002750. https://doi.org/10.1029/2021SW002750",
     )); defaults = (; datatype = "avg1m")

@@ -85,12 +85,14 @@ function _parse_flares(path)
 end
 
 # A flare is filed under the year of its peak, which follows its start by hours.
-function SpaceDataModel.getdata(f::FlareReport, t0::DateTime, t1::DateTime; update = false, refresh = false, dir = datadir())
+function SpaceDataModel.getdata(f::FlareReport, t0::DateTime, t1::DateTime; update = nothing, refresh = false, dir = datadir())
     rows = FlareRow[]
     for y in year(t0):year(t1 + Day(1))
         url = resolve_url(f.pattern(DateTime(y); version = "*"); refresh, dir)
         isnothing(url) && continue
-        path = _localize_series(url, min(t1 + Day(1), DateTime(y + 1)); revision = FLARE_REVISION, update, dir)
+        stop = min(t1 + Day(1), DateTime(y + 1)) + FLARE_REVISION
+        policy = something(update, (_, fetched) -> fetched < stop && fetched + Hour(1) < now(UTC))
+        path = localize(url; dir, update = policy)
         append!(rows, Iterators.filter(r -> t0 <= r.start < t1, _parse_flares(path)))
     end
     return sort!(rows; by = r -> r.start)
