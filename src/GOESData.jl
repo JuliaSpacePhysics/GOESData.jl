@@ -235,76 +235,115 @@ function _legacy_xrs(id)
     return Dataset("GOES-$id XRS avg1m", L2Files(pattern, meta; quality = XRS_QUALITY); selectors = (; satellite = id, datatype = "avg1m"), metadata = meta)
 end
 
-# NCEI's primary XRS satellite from each time on, for the science-quality data: Table 11 of the GOES 8-15 XRS readme
-# (28 October 2025), matching Figure 1 of the GOES-R XRS L2 User's Guide (October 2026). The GOES Flare Report readme
-# (June 2026, Table 5) lists the operational designations instead: GOES-15 until 2019-12-09, GOES-10 in 2007-04..2008-02.
-const XRS_PRIMARY = [
-    DateTime(1995, 3, 1) => 8,
-    DateTime(2003, 4, 8, 15) => 10,
-    DateTime(2003, 5, 15, 15) => 12,
-    DateTime(2007, 1, 1) => 10,
-    DateTime(2007, 4, 12) => 11,
-    DateTime(2008, 2, 10, 16, 30) => 10,
-    DateTime(2009, 12, 1) => 14,
-    DateTime(2010, 10, 28) => 15,
-    DateTime(2012, 10, 23, 16) => 14,
-    DateTime(2012, 11, 19, 16, 31) => 15,
-    DateTime(2015, 5, 21, 18) => 14,
-    DateTime(2015, 6, 9, 16, 25) => 15,
-    DateTime(2016, 5, 3, 13) => 13,
-    DateTime(2016, 5, 12, 17, 30) => 14,
-    DateTime(2016, 6, 9, 17, 30) => 15,
-    DateTime(2017, 2, 7) => 16,
-    DateTime(2025, 4, 7) => 18,
+# NCEI's primary and secondary XRS satellites from 1995-03 on, for science-quality data (GOES 8-19):
+# Table 11 of the GOES 8-15 XRS readme (28 October 2025), matching Figure 1 of the GOES-R XRS L2 User's Guide.
+# The GOES Flare Report readme (June 2026, Table 5) uses operational designations instead (GOES-10 in
+# 2007-04..2008-02, GOES-15 until 2019-12-09).
+const XRS_SCHEDULE = Pair{DateTime, Tuple{Int, Union{Int, Nothing}}}[
+    DateTime(1995, 3, 1) => (8, 7),
+    DateTime(1998, 7, 27) => (8, 10),
+    DateTime(2003, 4, 8, 15) => (10, 12),
+    DateTime(2003, 5, 15, 15) => (12, 10),
+    DateTime(2006, 6, 28) => (12, 11),
+    DateTime(2007, 1, 1) => (10, 11),
+    DateTime(2007, 4, 12) => (11, 10),
+    DateTime(2008, 2, 10, 16, 30) => (10, nothing),
+    DateTime(2009, 12, 1) => (14, nothing),
+    DateTime(2010, 9, 1) => (14, 15),
+    DateTime(2010, 10, 28) => (15, nothing),
+    DateTime(2011, 9, 1) => (15, 14),
+    DateTime(2012, 10, 23, 16) => (14, 15),
+    DateTime(2012, 11, 19, 16, 31) => (15, 14),
+    DateTime(2015, 1, 26, 16, 1) => (15, 13),
+    DateTime(2015, 5, 21, 18) => (14, 13),
+    DateTime(2015, 6, 9, 16, 25) => (15, 13),
+    DateTime(2016, 5, 3, 13) => (13, 14),
+    DateTime(2016, 5, 12, 17, 30) => (14, 13),
+    DateTime(2016, 5, 16, 17) => (14, 15),
+    DateTime(2016, 6, 9, 17, 30) => (15, 13),
+    DateTime(2017, 2, 7) => (16, 15),
+    DateTime(2018, 6, 1) => (16, 17),
+    DateTime(2023, 1, 10) => (16, 18),
+    DateTime(2025, 4, 7) => (18, 19),
 ]
 
-struct PrimaryXRS <: DataSource
+function _project_schedule(schedule, f, sources)
+    out = Pair{DateTime, Union{Int, Nothing}}[]
+    for (t, v) in schedule
+        x = f(v)
+        x = (!isnothing(x) && haskey(sources, x)) ? x : nothing
+        isempty(out) && isnothing(x) && continue
+        (isempty(out) || last(out[end]) != x) && push!(out, t => x)
+    end
+    return out
+end
+
+struct ScheduledXRS <: DataSource
     sources::Dict{Int, L2Files}
+    schedule::Vector{Pair{DateTime, Union{Int, Nothing}}}
+    role::String
     metadata::Dict{String, Any}
 end
 
-function SpaceDataModel.getdata(p::PrimaryXRS, t0::DateTime, t1::DateTime; mask = true, kw...)
+function SpaceDataModel.getdata(s::ScheduledXRS, t0::DateTime, t1::DateTime; mask = true, kw...)
     parts = Tuple{L2Data, Int}[]
-    for (a, b, id) in _segments(XRS_PRIMARY, t0, t1)
-        paths = _files(p.sources[id], a, b; kw...)
-        isempty(paths) || push!(parts, (L2Data(p.sources[id], paths, a, b; mask), id))
+    for (a, b, id) in _segments(s.schedule, t0, t1)
+        isnothing(id) && continue
+        src = s.sources[id]
+        paths = _files(src, a, b; kw...)
+        isempty(paths) || push!(parts, (L2Data(src, paths, a, b; mask), id))
     end
-    return PrimaryData(p, parts)
+    return ScheduledData(s, parts)
 end
 
-struct PrimaryData <: LazyVariables
-    source::PrimaryXRS
+function SpaceDataModel.available(s::ScheduledXRS, t0, t1; kw...)
+    days = DateTime[]
+    for (a, b, id) in _segments(s.schedule, t0, t1)
+        isnothing(id) && continue
+        append!(days, SpaceDataModel.available(s.sources[id], a, b; kw...))
+    end
+    return unique!(days)
+end
+
+struct ScheduledData <: LazyVariables
+    source::ScheduledXRS
     parts::Vector{Tuple{L2Data, Int}}
 end
 
-Base.keys(::PrimaryData) = ["xrsa_flux", "xrsb_flux"]
+Base.keys(::ScheduledData) = ["xrsa_flux", "xrsb_flux"]
 
-function _read(d::PrimaryData, name)
+function _read(d::ScheduledData, name)
     vars = [(part[name], id) for (part, id) in d.parts]
     data = reduce(vcat, (parent(v) for (v, _) in vars); init = Float32[])
     time = reduce(vcat, (SpaceDataModel.times(v) for (v, _) in vars); init = DateTime[])
     satellite = reduce(vcat, (fill(id, length(v)) for (v, id) in vars); init = Int[])
     channel = name == "xrsa_flux" ? "XRS-A (0.05-0.4 nm)" : "XRS-B (0.1-0.8 nm)"
-    metadata = merge(d.source.metadata, Dict{String, Any}("units" => "W/m2", "long_name" => "$channel irradiance of the primary GOES satellite"))
+    metadata = merge(d.source.metadata, Dict{String, Any}("units" => "W/m2", "long_name" => "$channel irradiance of the $(d.source.role) GOES satellite"))
     sat = DataVariable(satellite; name = "satellite", metadata = Dict{String, Any}("long_name" => "GOES satellite number"))
     return DataVariable(data; time, coords = (1 => sat,), name, metadata)
 end
 
-const PRIMARY_METADATA = (;
-    title = "XRS avg1m of the primary GOES satellite",
-    source = LEGACY_METADATA.source * "; " * XRS_METADATA.source,
-    references = LEGACY_METADATA.references * "; " * XRS_METADATA.references,
-    license = LICENSE,
-    cadence = "PT1M",
-)
-
 const _XRS_ROWS = vcat(map(_legacy_xrs, LEGACY_IDS), _goesr("XRS", "xrsf", ("avg1m", "flx1s"); quality = XRS_QUALITY, metadata = XRS_METADATA))
-const _PRIMARY = PrimaryXRS(Dict(parse(Int, ds.selectors.satellite) => ds.source for ds in _XRS_ROWS if ds.selectors.datatype == "avg1m"), _attrs(PRIMARY_METADATA))
+function _scheduled_xrs(role, f, datatype)
+    sources = Dict(parse(Int, ds.selectors.satellite) => ds.source for ds in _XRS_ROWS if ds.selectors.datatype == datatype)
+    schedule = _project_schedule(XRS_SCHEDULE, f, sources)
+    meta = _attrs((;
+        title = "XRS $datatype of the $role GOES satellite",
+        source = datatype == "avg1m" ? LEGACY_METADATA.source * "; " * XRS_METADATA.source : XRS_METADATA.source,
+        references = datatype == "avg1m" ? LEGACY_METADATA.references * "; " * XRS_METADATA.references : XRS_METADATA.references,
+        license = LICENSE,
+        cadence = CADENCE[datatype],
+    ))
+    return Dataset("XRS $role $datatype", ScheduledXRS(sources, schedule, role, meta); selectors = (; satellite = role, datatype), metadata = meta)
+end
 
-const XRS = Registry(
-    "XRS", [Dataset("XRS primary avg1m", _PRIMARY; selectors = (; satellite = "primary", datatype = "avg1m"), metadata = _PRIMARY.metadata); _XRS_ROWS];
-    defaults = (; satellite = "primary", datatype = "avg1m")
-)
+const _XRS_ROLES = [
+    _scheduled_xrs(role, f, datatype)
+    for (role, f) in ("primary" => first, "secondary" => last)
+    for datatype in ("avg1m", "flx1s")
+]
+
+const XRS = Registry("XRS", [_XRS_ROLES; _XRS_ROWS]; defaults = (; satellite = "primary", datatype = "avg1m"))
 
 const MPSH = Registry(
     "MPSH", _goesr("MPS-HI", "mpsh", ("avg1m", "avg5m"); metadata = (;

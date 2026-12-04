@@ -29,10 +29,21 @@ end
     @test all(t -> Time(4) < Time(t) < Time(6), times(x)[isnan.(x)])
     @test !any(isnan, getdata(XRS[satellite = 16]["xrsb_flux"], Date(2020, 3, 20), Date(2020, 3, 21); mask = false))
 
-    # The primary satellite changed from GOES-16 to GOES-18 on 2025-04-07 00:00
+    # On 2025-04-07 00:00 primary changed GOES-16 -> GOES-18 and secondary GOES-18 -> GOES-19
     x = getdata(XRS[]["xrsb_flux"], DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1))
     @test coords(x, "satellite") == ifelse.(times(x) .< DateTime(2025, 4, 7), 16, 18) && length(x) == 120
     test_dataset(XRS[], "xrsb_flux", DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1); empty = (DateTime(1980), DateTime(1981)))
+    s = getdata(XRS[satellite = "secondary"]["xrsb_flux"], DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1))
+    @test coords(s, "satellite") == ifelse.(times(s) .< DateTime(2025, 4, 7), 18, 19) && length(s) == 120
+    # 2008-03 has no designated secondary satellite
+    test_dataset(XRS[satellite = "secondary"], "xrsb_flux", DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1); empty = (DateTime(2008, 3, 1), DateTime(2008, 3, 2)))
+    @test available(XRS[], Date(2025, 4, 6), Date(2025, 4, 8)) == [DateTime(2025, 4, 6), DateTime(2025, 4, 7)]
+    @test available(XRS[satellite = "secondary"], Date(2025, 4, 6), Date(2025, 4, 8)) == [DateTime(2025, 4, 6), DateTime(2025, 4, 7)]
+    # 1-second primary/secondary XRS (GOES-R only; legacy ranges return empty)
+    p1s = getdata(XRS[datatype = "flx1s"]["xrsb_flux"], DateTime(2024, 5, 14, 16, 50), DateTime(2024, 5, 14, 16, 52))
+    s1s = getdata(XRS[satellite = "secondary", datatype = "flx1s"]["xrsb_flux"], DateTime(2024, 5, 14, 16, 50), DateTime(2024, 5, 14, 16, 52))
+    @test all(==(16), coords(p1s, "satellite")) && all(==(18), coords(s1s, "satellite")) && length(p1s) == 120 && length(s1s) == 120
+    @test isempty(getdata(XRS[datatype = "flx1s"]["xrsb_flux"], Date(2015, 1, 1), Date(2015, 1, 2)))
 
     # X9.3 flare of 2017-09-06 in GOES-15 operational data, which were scaled by 0.7 for XRS-B; science data are not
     @test maximum(getdata(XRS[satellite = 15]["xrsb_flux"], DateTime(2017, 9, 6, 11), DateTime(2017, 9, 6, 13))) ≈ 9.3e-4 / 0.7 rtol = 0.02

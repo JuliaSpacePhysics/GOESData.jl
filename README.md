@@ -20,7 +20,7 @@ getdata(XRS[satellite = 16]["xrsb_flux"], t0, t1; mask = false)  # keep samples 
 
 | Instrument | `satellite` | `datatype` | Main variables |
 |---|---|---|---|
-| `XRS` (X-Ray Sensor) | `"primary"` (default), 16–19, 8–15 | `avg1m` (default); `flx1s` (1 s, 16–19 only) | `xrsa_flux` (0.05–0.4 nm), `xrsb_flux` (0.1–0.8 nm) irradiance, W/m² |
+| `XRS` (X-Ray Sensor) | `"primary"` (default), `"secondary"`, 16–19, 8–15 | `avg1m` (default); `flx1s` (1 s, GOES-R only) | `xrsa_flux` (0.05–0.4 nm), `xrsb_flux` (0.1–0.8 nm) irradiance, W/m² |
 | `MPSH` (MPS-HI) | 16–19 | `avg1m` (default), `avg5m` | `AvgDiffElectronFlux` (50 keV–4 MeV), `AvgDiffProtonFlux` (80 keV–12 MeV): channel × telescope × time; `AvgIntElectronFlux` (>2 MeV) |
 | `SGPS` (solar and galactic protons) | 16–19 | `avg1m` (default), `avg5m` | `AvgDiffProtonFlux` (1–500 MeV): channel × sensor × time; `AvgIntProtonFlux` (>500 MeV); `AvgDiffAlphaFlux` (2022-04-25 on) |
 | `MAG` (magnetometer) | 16–19 | `avg1m` | `b_gsm`, `b_gse`, `b_epn`, `b_eci`, `b_vdh`, `b_brf` (3 × time, nT), `b_total`, `b_quality` |
@@ -28,19 +28,19 @@ getdata(XRS[satellite = 16]["xrsb_flux"], t0, t1; mask = false)  # keep samples 
 GOES-16 data end 2025-04-07 and GOES-17 data in 2023; GOES-18 and -19 are current. `MAG`, `MPSH` and `SGPS` need a `satellite`.
 
 - **Variables**: NOAA's names and axis order, time last. Times are sample (averaging interval) starts. Metadata are NOAA's file attributes (`units`, `long_name`, `flag_meanings`, …) plus `source`, `references`, `doi`, `license`, `cadence`, `platform`. Per-channel quantities, such as the energies `DiffProtonEffectiveEnergy` (channel × telescope), are `coords(v, name)`. A variable missing from some product versions is a gap over those days (e.g. SGPS alphas before 2022-04-25).
-- **Missing data**: float fill values are `NaN`; integer variables (flags, counts) are raw, their fill value in `_FillValue`. Unpublished days are gaps; a range without any published file throws `ArgumentError` (`available(ds, t0, t1)` lists published days), except `XRS[]`, which returns empty variables.
+- **Missing data**: float fill values are `NaN`; integer variables (flags, counts) are raw, their fill value in `_FillValue`. Unpublished days are gaps; a range without any published file throws `ArgumentError` (`available(ds, t0, t1)` lists published days), except `XRS` primary/secondary, which return empty variables.
 - **Quality**: by default, samples NOAA flags as bad are `NaN` (`mask = false` keeps them):
   - XRS irradiances unless their channel's flag is NOAA's `good_data`: eclipse and bad data; also saturation (GOES 8–12), post-eclipse temperature recovery (GOES 13–15), and in `flx1s` any flag (particle spike, calibration, off-point, …). Interpolated `avg1m` samples are kept.
   - MAG `b_*` where `b_quality` is bad; degraded samples, e.g. arcjet firings, are kept.
   - MPSH and SGPS: none; their averages already exclude invalid 1-s samples, and `*DQF*Sum` count flagged ones.
 - **Electron contamination** of GOES-R XRS is removed in `avg1m` `xrs*_flux` (`*_observed` is uncorrected, `*_electrons` the estimate); `electron_correction_flag` marks where it is significant. GOES-R XRS is not corrected for protons during strong SEP events.
 
-## Continuous XRS: the primary satellite
+## Primary and secondary XRS
 
-`XRS[]` is the `avg1m` `xrsa_flux` and `xrsb_flux` of NCEI's primary XRS satellite at each time, 1995 on: GOES-8 to -15, GOES-16 from 2017-02-07, GOES-18 from 2025-04-07 (Table 11 of the [GOES 8–15 XRS readme](https://www.ncei.noaa.gov/data/goes-space-environment-monitor/access/science/xrs/GOES_1-15_XRS_Science-Quality_Data_Readme.pdf)). Each variable carries the satellite of each sample as its coordinate `satellite`.
+`XRS[]` (`satellite = "primary"`) and `XRS[satellite = "secondary"]` stitch `xrsa_flux` and `xrsb_flux` across NCEI's designated primary and secondary XRS satellites (Table 11 of the [GOES 8–15 XRS readme](https://www.ncei.noaa.gov/data/goes-space-environment-monitor/access/science/xrs/GOES_1-15_XRS_Science-Quality_Data_Readme.pdf)): `avg1m` across GOES-8 to -19 (primary from 1995-03; secondary from 1998-07, with gaps in 2008-02–2010-09 and 2010-10–2011-09), and `flx1s` across GOES-R (primary from 2017-02, secondary from 2018-06). Each variable carries the per-sample satellite number in `coords(v, "satellite")`.
 
-- The primary's flagged samples, such as daily eclipses of up to 70 min near equinoxes, stay `NaN`; the secondary satellite (`XRS[satellite = …]`) can fill them.
-- NCEI's flare report designates satellites differently in 2017-02 to 2019-12 (GOES-15) and 2007-04 to 2008-02 (GOES-10), following operations.
+- Flagged primary samples (such as daily eclipses of up to 70 min near equinoxes) stay `NaN`; `XRS[satellite = "secondary"]` can fill them.
+- NCEI's flare report follows operational designations instead (GOES-10 in 2007-04–2008-02, GOES-15 in 2017-02–2019-12); each `FLARES` row records its source in `r.satellite`.
 
 GOES 8–15 data (`XRS[satellite = 8…15]`) are NCEI's reprocessed science-quality 1-minute averages: true irradiances, as GOES-R's, without the legacy operational scaling (0.7 for XRS-B, 0.85 for XRS-A) — so the 2017-09-06 X9.3 flare is 1.33e-3 W/m² (X13) here. Remaining differences: GOES 8–15 XRS-A is about 0.78 of GOES-16's (NCEI suspects the older calibration); NCEI recommends GOES-13 only for gap filling; GOES 8–12 sit at their minimum irradiance outside flares in parts of 2007–2009. Only 1-minute averages are provided (no 2–3 s data).
 
