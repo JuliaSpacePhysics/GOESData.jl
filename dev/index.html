@@ -1,450 +1,80 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Home · GOESData.jl</title><meta name="title" content="Home · GOESData.jl"/><meta property="og:title" content="Home · GOESData.jl"/><meta property="twitter:title" content="Home · GOESData.jl"/><meta name="description" content="Documentation for GOESData.jl."/><meta property="og:description" content="Documentation for GOESData.jl."/><meta property="twitter:description" content="Documentation for GOESData.jl."/><meta property="og:url" content="https://JuliaSpacePhysics.github.io/GOESData.jl/"/><meta property="twitter:url" content="https://JuliaSpacePhysics.github.io/GOESData.jl/"/><link rel="canonical" href="https://JuliaSpacePhysics.github.io/GOESData.jl/"/><script data-outdated-warner src="assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="assets/documenter.js"></script><script src="search_index.js"></script><script src="siteinfo.js"></script><script src="../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="assets/themeswap.js"></script></head><body>
-<!-- NAVBAR START -->
-<style>
-    html {
-        scroll-padding-top: calc(55px + 1rem);
-    }
-
-    /* Documenter css tweaks */
-    .docs-sidebar {
-        margin-top: 3.75rem;
-    }
-
-    #documenter {
-        margin-top: 3.75rem;
-    }
-
-    .docs-version-selector {
-        margin-bottom: 60px !important;
-    }
-
-    @media screen and (max-width: 1056px) {
-        .docs-version-selector {
-            margin-bottom: 60px !important;
-        }
-
-        .docs-sidebar {
-            margin-top: 0 !important;
-        }
-    }
-    /* Documenter css tweaks ends here */
-
-    :root {
-        --heading-color: white;
-        --item-color: rgb(165, 165, 165);
-        --primary-bg: #f8f9fa;  /* Light gray to match Quarto's default navbar */
-        --navbar-text: #212529;  /* Dark text color for better contrast */
-        --hover-color: #e9ecef;  /* Slightly darker gray for hover state */
-        --deprecated-bg: #ff4d4d;
-        --deprecated-text: white;
-    }
-
-    .ext-navigation {
-        position: fixed;
-        height: 3.75rem;
-        top: 0;
-        width: 100%;
-        background-color: var(--primary-bg);
-        color: var(--navbar-text);
-        z-index: 1000;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-        display: flex;
-        align-items: center;
-        padding: 0 1.0625rem;
-        transition: transform 0.3s;
-    }
-
-    .ext-navbar-logo {
-        margin-left: 0.625rem;
-    }
-
-    .ext-nav-links {
-        display: flex;
-        align-items: center;
-        list-style-type: none;
-        margin: 0;
-        padding: 0;
-        flex-grow: 1;
-    }
-
-    .ext-nav-links li {
-        margin-left: 1rem !important;
-    }
-
-    .ext-nav-link {
-        color: var(--navbar-text) !important;
-        text-decoration: none;
-        font-size: 1.0625rem !important;
-        transition: color 0.2s ease;
-        cursor: pointer;
-    }
-
-    .ext-nav-link:hover,
-    .ext-navbar-item-single a:hover {
-        color: var(--hover-color) !important;
-        text-decoration: none !important;
-    }
-    
-    .ext-navigation a {
-        text-decoration: none !important;
-    }
-
-    .ext-navbar-item-single a {
-        color: var(--navbar-text) !important;
-    }
-
-    .ext-menu-toggle {
-        display: none;
-        font-size: 1.5rem;
-        color: white;
-        cursor: pointer;
-    }
-
-    .ext-dropdown {
-        display: none;
-        grid-template-columns: 1fr 1fr 1fr 1fr;
-        grid-template-rows: auto auto auto;
-        padding: 1.875rem;
-        position: absolute;
-        width: 100%;
-        left: 0;
-        background-color: var(--primary-bg);
-        line-height: 1.875rem;
-        opacity: 0;
-        transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
-        transform: translateY(-0.625rem);
-    }
-
-    #library-handler::after {
-        content: "▼";
-        font-size: 0.6875rem;
-        margin-left: 0.3125rem;
-        transition: transform 0.3s ease-in-out;
-    }
-
-    #library-handler.open::after {
-        content: "▲";
-    }
-
-    .ext-dropdown.show {
-        display: grid;
-        opacity: 1;
-        transform: translateY(0);
-    }
-
-    .ext-dropdown ul {
-        height: auto;
-        width: 12.5rem;
-        margin-bottom: 1.25rem;
-    }
-
-    .ext-dropdown ul li {
-        text-align: left;
-        display: flex;
-        align-items: center;
-    }
-
-    .navbar-sub-item {
-        list-style: none;
-    }
-
-    .ext-dropdown ul a li {
-        color: var(--item-color);
-        width: 15.625rem;
-        border-radius: 3px;
-        padding: 0.125rem 0.625rem;
-        transition: background-color 0.2s ease;
-        text-decoration: none !important;
-    }
-
-    .ext-dropdown ul a li:hover {
-        background-color: rgba(107, 107, 107, 0.5);
-    }
-
-    .ext-dropdown-item-heading {
-        /* color: var(--heading-color); */
-        text-align: center;
-    }
-
-    .deprecated-badge {
-        background-color: var(--deprecated-bg);
-        color: var(--deprecated-text);
-        font-size: 0.75rem;
-        padding: 0.125rem 0.375rem;
-        border-radius: 3px;
-        margin-left: 0.5rem;
-        line-height: 1;
-    }
-
-    /* Responsive styling */
-    @media (max-width: 966px) {
-        .ext-dropdown {
-            grid-template-columns: 1fr 1fr 1fr;
-        }
-    }
-
-    @media (max-width: 768px) {
-        .ext-nav-links {
-            display: none;
-            flex-direction: column;
-            width: 100%;
-            background-color: var(--primary-bg);
-            position: absolute;
-            top: 3.75rem;
-            left: 0;
-            padding: 0.625rem 0;
-            height: auto;
-            overflow-y: auto;
-            scrollbar-width: thin;
-            scrollbar-color: rgb(141, 141, 141) grey;
-        }
-
-        .ext-nav-links.show {
-            display: flex;
-        }
-
-        .ext-nav-links li {
-            margin: 0.625rem 0;
-            text-align: center;
-        }
-
-        .ext-menu-toggle {
-            display: block;
-            margin-left: auto;
-        }
-
-        .ext-navigation.hide {
-            transform: translateY(-3.75rem);
-        }
-
-        .ext-dropdown {
-            place-content: center;
-            text-align: center;
-            grid-template-columns: 1fr;
-            line-height: 1.25rem;
-            padding: 0.625rem;
-        }
-
-        .ext-dropdown ul {
-            width: 100%;
-            text-align: center;
-            margin-bottom: 0.3125rem;
-        }
-
-        .ext-dropdown ul li {
-            text-align: center;
-            /* justify-content: center; */
-        }
-
-        .ext-dropdown ul a li {
-            width: 100%;
-        }
-
-        .ext-dropdown ul a li:hover {
-            background-color: var(--primary-bg);
-            /* color: #fff; */
-        }
-
-        /* Modified scroll bar */
-        .ext-nav-links::-webkit-scrollbar {
-            width: 5px;
-        }
-
-        .ext-nav-links::-webkit-scrollbar-track {
-            box-shadow: inset 0 0 5px grey;
-        }
-
-        .ext-nav-links::-webkit-scrollbar-thumb {
-            background: rgb(141, 141, 141);
-            border-radius: 3px;
-        }
-
-        .ext-nav-links::-webkit-scrollbar-thumb:hover {
-            background: #9b9b9b;
-        }
-    }
-</style>
-<nav class="ext-navigation">
-    <a href="https://juliaspacephysics.github.io"></a>
-    <a style="color: #212529 !important; font-size: 21.25px !important; margin-left: 10px;" href="https://juliaspacephysics.github.io">JuliaSpacePhysics</a>
-    <ul class="ext-nav-links">
-        <li>
-            <p class="ext-nav-link" id="library-handler">Ecosystem</p>
-            <div class="ext-dropdown" id="ext-dropdown-items">
-                <ul>
-                    <li class="ext-dropdown-item-heading">Core</li>
-                    <a href="https://juliaspacephysics.github.io/SPEDAS.jl"><li>SPEDAS.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/SpaceDataModel.jl"><li>SpaceDataModel.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/GeoCotrans.jl"><li>GeoCotrans.jl</li></a>
-                    <a href="https://henry2004y.github.io/TestParticle.jl/"><li>TestParticle.jl</li></a>
-                </ul>
-                <ul>
-                    <li class="ext-dropdown-item-heading">Data</li>
-                    <a href="https://juliaspacephysics.github.io/CDFDatasets.jl/"><li>CDFDatasets.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/CDAWeb.jl/"><li>CDAWeb.jl</li></a>
-                    <a href="https://sciqlop.github.io/Speasy.jl/"><li>Speasy.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/HAPIClient.jl/"><li>HAPIClient.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/Madrigal.jl/"><li>Madrigal.jl</li></a>
-                    <a href="https://github.com/JuliaSpacePhysics/PySPEDAS.jl"><li>PySPEDAS.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/SunPy.jl/"><li>SunPy.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/CommonDataFormat.jl/"><li>CommonDataFormat.jl</li></a>
-                </ul>
-                <ul>
-                    <li class="ext-dropdown-item-heading">Domain</li>
-                    <a href="https://juliaspacephysics.github.io/SpaceWeather.jl"><li>SpaceWeather.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/SolarEnergeticParticle.jl"><li>SolarEnergeticParticle.jl (Helio)</li></a>
-                    <a href="https://juliaspacephysics.github.io/GeoAACGM.jl"><li>GeoAACGM.jl (ITM)</li></a>
-                    <a href="https://juliaspacephysics.github.io/IRBEM.jl"><li>IRBEM.jl (Magnetosphere)</li></a>
-                    <a href="https://juliaspacephysics.github.io/TsyganenkoModels.jl"><li>TsyganenkoModels.jl (Magnetosphere)</li></a>
-                </ul>
-                <!-- Enable when more mission-specific packages are available -->
-                <ul>
-                    <li class="ext-dropdown-item-heading">Mission-specific</li>
-                    <a href="https://juliaspacephysics.github.io/EISCATData.jl"><li>EISCATData.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/ELFINData.jl"><li>ELFINData.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/DMSPData.jl"><li>DMSPData.jl</li></a>
-                </ul>
-               
-                <ul>
-                    <li class="ext-dropdown-item-heading">General Analysis</li>
-                    <a href="https://juliaplasma.github.io/PlasmaFormulary.jl"><li>JuliaPlasma/PlasmaFormulary.jl</li></a>
-                    <a href="https://juliaplasma.github.io/ChargedParticles.jl"><li>JuliaPlasma/ChargedParticles.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/VelocityDistributionFunctions.jl"><li>VelocityDistributionFunctions.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/PlasmaWaves.jl"><li>PlasmaWaves.jl</li></a>
-                    <a href="https://juliaspacephysics.github.io/PlasmaBO.jl"><li>PlasmaBO.jl</li></a>
-                    <a href="https://github.com/JuliaSpacePhysics/SpacePhysicsMakie.jl"><li>SpacePhysicsMakie.jl</li></a>
-                </ul>
-            </div>
-        </li>
-        <li><a href="https://juliaspacephysics.github.io/tutorials/">Tutorials</a></li>
-    </ul>
-    <a href="https://github.com/JuliaSpacePhysics">
-        <svg width="32px" height="32px" viewBox="-8.2 -8.2 36.40 36.40" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" fill="#000000">
-            <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
-            <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g>
-            <g id="SVGRepo_iconCarrier">
-                <title>github [#142]</title>
-                <desc>JuliaSpacePhysics</desc>
-                <defs></defs>
-                <g id="Page-1" stroke-width="0.0002" fill="none" fill-rule="evenodd">
-                    <g id="Dribbble-Light-Preview" transform="translate(-140.000000, -7559.000000)" fill="#ffffff">
-                        <g id="icons" transform="translate(56.000000, 160.000000)">
-                            <path
-                                d="M94,7399 C99.523,7399 104,7403.59 104,7409.253 C104,7413.782 101.138,7417.624 97.167,7418.981 C96.66,7419.082 96.48,7418.762 96.48,7418.489 C96.48,7418.151 96.492,7417.047 96.492,7415.675 C96.492,7414.719 96.172,7414.095 95.813,7413.777 C98.04,7413.523 100.38,7412.656 100.38,7408.718 C100.38,7407.598 99.992,7406.684 99.35,7405.966 C99.454,7405.707 99.797,7404.664 99.252,7403.252 C99.252,7403.252 98.414,7402.977 96.505,7404.303 C95.706,7404.076 94.85,7403.962 94,7403.958 C93.15,7403.962 92.295,7404.076 91.497,7404.303 C89.586,7402.977 88.746,7403.252 88.746,7403.252 C88.203,7404.664 88.546,7405.707 88.649,7405.966 C88.01,7406.684 87.619,7407.598 87.619,7408.718 C87.619,7412.646 89.954,7413.526 92.175,7413.785 C91.889,7414.041 91.63,7414.493 91.54,7415.156 C90.97,7415.418 89.522,7415.871 88.63,7414.304 C88.63,7414.304 88.101,7413.319 87.097,7413.247 C87.097,7413.247 86.122,7413.234 87.029,7413.87 C87.029,7413.87 87.684,7414.185 88.139,7415.37 C88.139,7415.37 88.726,7417.2 91.508,7416.58 C91.513,7417.437 91.522,7418.245 91.522,7418.489 C91.522,7418.76 91.338,7419.077 90.839,7418.982 C86.865,7417.627 84,7413.783 84,7409.253 C84,7403.59 88.478,7399 94,7399"
-                                id="github-[#142]">
-                            </path>
-                        </g>
-                    </g>
-                </g>
-            </g>
-        </svg>
-    </a>
-    <span class="ext-menu-toggle">&#9776;</span>
-</nav>
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        const menuToggle = document.querySelector(".ext-menu-toggle");
-        const navLinks = document.querySelector(".ext-nav-links");
-        const nav = document.querySelector(".ext-navigation");
-        const navigationHandler = document.getElementById("library-handler");
-        const navigationItemsContainer =
-            document.getElementById("ext-dropdown-items");
-        let lastScrollY = window.scrollY;
-
-        function setAppropriateHeight() {
-            if (window.innerWidth <= 768) {
-                const viewportHeight = window.innerHeight;
-                const navHeight = nav.offsetHeight;
-                navLinks.style.maxHeight = `${viewportHeight - navHeight}px`;
-                navLinks.style.overflowY = "auto";
-            } else {
-                navLinks.style.maxHeight = "";
-                navLinks.style.overflowY = "";
-            }
-        }
-
-        // Toggle main menu for mobile
-        menuToggle.addEventListener("click", () => {
-            navLinks.classList.toggle("show");
-            if (navLinks.classList.contains("show")) {
-                setAppropriateHeight();
-                // Ensure the dropdown is hidden when menu is first opened
-                navigationItemsContainer.style.display = "none";
-                navigationItemsContainer.classList.remove("show");
-            }
-        });
-
-        // Close menus if clicked outside
-        document.addEventListener("click", (event) => {
-            if (
-                !navLinks.contains(event.target) &&
-                !menuToggle.contains(event.target)
-            ) {
-                navLinks.classList.remove("show");
-                navigationItemsContainer.classList.remove("show");
-                navigationHandler.classList.remove("open");
-            }
-        });
-
-        // Hide navigation bar on scroll down in mobile view
-        window.addEventListener("scroll", () => {
-            if (window.innerWidth <= 768) {
-                nav.classList.toggle("hide", window.scrollY > lastScrollY);
-                lastScrollY = window.scrollY;
-            }
-        });
-
-        // Library API script
-        navigationHandler.addEventListener("click", (event) => {
-            event.preventDefault(); // Prevent default action of the link
-            if (navigationItemsContainer.classList.contains("show")) {
-                navigationItemsContainer.classList.remove("show");
-                navigationHandler.classList.remove("open");
-                setTimeout(() => {
-                    navigationItemsContainer.style.display = "none";
-                }, 500); // Match the timeout to the CSS transition duration
-            } else {
-                navigationItemsContainer.style.display = "grid";
-                navigationHandler.classList.add("open");
-                setTimeout(() => {
-                    navigationItemsContainer.classList.add("show");
-                }, 10); // Delay to ensure the display change takes effect before adding class
-            }
-            setAppropriateHeight(); // Recalculate height when dropdown changes
-        });
-
-        // Handle window resize
-        window.addEventListener("resize", setAppropriateHeight);
-
-        // Initial setup
-        setAppropriateHeight();
-    });
-</script>
-<!-- NAVBAR END -->
-<div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href>GOESData.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li class="is-active"><a class="tocitem" href>Home</a><ul class="internal"><li><a class="tocitem" href="#Example"><span>Example</span></a></li><li><a class="tocitem" href="#API-Reference"><span>API Reference</span></a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Home</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Home</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/JuliaSpacePhysics/GOESData.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/JuliaSpacePhysics/GOESData.jl/blob/main/docs/src/index.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="GOESData"><a class="docs-heading-anchor" href="#GOESData">GOESData</a><a id="GOESData-1"></a><a class="docs-heading-anchor-permalink" href="#GOESData" title="Permalink"></a></h1><p>Usage and data caveats are in the <a href="https://github.com/JuliaSpacePhysics/GOESData.jl#readme">README</a>.</p><h2 id="Example"><a class="docs-heading-anchor" href="#Example">Example</a><a id="Example-1"></a><a class="docs-heading-anchor-permalink" href="#Example" title="Permalink"></a></h2><p>The X8.6 flare of 2024-05-14 in the primary satellite&#39;s X-ray irradiance, with the flares of the NCEI flare report, MPS-HI protons and the magnetic field:</p><pre><code class="language-julia hljs">using GOESData, Dates
-using CairoMakie
-
-t0, t1 = DateTime(2024, 5, 14, 12), DateTime(2024, 5, 14, 20)
-xrsa = getdata(XRS[][&quot;xrsa_flux&quot;], t0, t1)
-xrsb = getdata(XRS[][&quot;xrsb_flux&quot;], t0, t1)
-flares = filter(f -&gt; f.peak_flux &gt;= flareflux(&quot;M1&quot;), FLARES(t0, t1))
-protons = getdata(MPSH[id = 16][&quot;AvgDiffProtonFlux&quot;], t0, t1)  # channel × telescope × time
-b = getdata(MAG[id = 18][&quot;b_total&quot;], t0, t1)
-
-f = Figure()
-ax1 = Axis(f[1, 1]; yscale = log10, ylabel = &quot;X-ray ($(units(xrsb)))&quot;)
-lines!(ax1, times(xrsa), parent(xrsa); label = &quot;XRS-A 0.05-0.4 nm&quot;)
-lines!(ax1, times(xrsb), parent(xrsb); label = &quot;XRS-B 0.1-0.8 nm&quot;)
-scatter!(ax1, [f.peak for f in flares], [f.peak_flux for f in flares]; color = :black, label = &quot;M/X flares&quot;)
-Legend(f[1, 2], ax1)
-ax2 = Axis(f[2, 1]; yscale = log10, ylabel = &quot;GOES-16 protons&quot;)
-for ch in 1:3
-    lines!(ax2, times(protons), parent(protons)[ch, 1, :]; label = &quot;P$ch, telescope 1&quot;)
-end
-Legend(f[2, 2], ax2)
-ax3 = Axis(f[3, 1]; ylabel = &quot;GOES-18 |B| ($(units(b)))&quot;)
-lines!(ax3, times(b), parent(b))
-linkxaxes!(ax1, ax2, ax3)
-hidexdecorations!.((ax1, ax2); grid = false)
-f</code></pre><img src="index-0276b1a1.png" alt="Example block output" width="600" height="450"/><h2 id="API-Reference"><a class="docs-heading-anchor" href="#API-Reference">API Reference</a><a id="API-Reference-1"></a><a class="docs-heading-anchor-permalink" href="#API-Reference" title="Permalink"></a></h2><ul><li><a href="#GOESData.GOESData"><code>GOESData.GOESData</code></a></li></ul><article><details class="docstring" open="true"><summary id="GOESData.GOESData"><a class="docstring-binding" href="#GOESData.GOESData"><code>GOESData.GOESData</code></a> — <span class="docstring-category">Module</span></summary><section><div><p>Geostationary Operational Environmental Satellites (GOES): space environment L2 products from NOAA NCEI. Usage, variables and data caveats: README.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/JuliaSpacePhysics/GOESData.jl/blob/8a603fa6889384f7d47e052ea8ee75527aa2c6d2/src/GOESData.jl#L1-L4">source</a></section></details></article></article><nav class="docs-footer"><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 2 December 2026 19:55">Wednesday 2 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Home · GOESData.jl</title><meta name="title" content="Home · GOESData.jl"/><meta property="og:title" content="Home · GOESData.jl"/><meta property="twitter:title" content="Home · GOESData.jl"/><meta name="description" content="Documentation for GOESData.jl."/><meta property="og:description" content="Documentation for GOESData.jl."/><meta property="twitter:description" content="Documentation for GOESData.jl."/><meta property="og:url" content="https://JuliaSpacePhysics.github.io/GOESData.jl/"/><meta property="twitter:url" content="https://JuliaSpacePhysics.github.io/GOESData.jl/"/><link rel="canonical" href="https://JuliaSpacePhysics.github.io/GOESData.jl/"/><script data-outdated-warner src="assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="assets/documenter.js"></script><script src="search_index.js"></script><script src="siteinfo.js"></script><script src="../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href>GOESData.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li class="is-active"><a class="tocitem" href>Home</a><ul class="internal"><li><a class="tocitem" href="#Continuous-XRS:-the-primary-satellite"><span>Continuous XRS: the primary satellite</span></a></li><li><a class="tocitem" href="#Flare-report"><span>Flare report</span></a></li><li><a class="tocitem" href="#References"><span>References</span></a></li></ul></li><li><a class="tocitem" href="example/">Example: X8.6 flare</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Home</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Home</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/JuliaSpacePhysics/GOESData.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/JuliaSpacePhysics/GOESData.jl/blob/main/README.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="GOESData"><a class="docs-heading-anchor" href="#GOESData">GOESData</a><a id="GOESData-1"></a><a class="docs-heading-anchor-permalink" href="#GOESData" title="Permalink"></a></h1><p>Space environment data of the Geostationary Operational Environmental Satellites (GOES): solar X-ray irradiance, energetic particle fluxes, magnetic field, and NOAA&#39;s flare report.</p><p>L2 products from <a href="https://www.ngdc.noaa.gov/stp/satellite/goes-r.html">NOAA NCEI</a>: science-quality for XRS and MPS-HI. Each instrument&#39;s datasets are selected by <code>satellite</code> and <code>datatype</code> (<code>keys(XRS)</code> lists them):</p><pre><code class="language-julia-repl hljs" style="display:block;">julia&gt; using GOESData  # XRS, MPSH, SGPS, MAG, FLARES, flareclass, flareflux,</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; # and SpaceDataModel&#39;s getdata, getmeta, available, times, coords, units
+       using Dates</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; t0, t1 = DateTime(2024, 5, 14), DateTime(2024, 5, 15)</code><code class="nohighlight hljs ansi" style="display:block;">(Dates.DateTime(&quot;2024-05-14T00:00:00&quot;), Dates.DateTime(&quot;2024-05-15T00:00:00&quot;))</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; x = getdata(XRS[][&quot;xrsb_flux&quot;], t0, t1)                   # XRS-B of the primary satellite, 1-min, W/m^2</code><code class="nohighlight hljs ansi" style="display:block;">SpaceDataModel.DataVariable{Float32, 1, 1, Vector{Float32}, Vector{Dates.DateTime}, Dict{String, Any}}: <span class="sgr38_5" style="color:#00afaf">xrsb_flux</span>
+  Time Range: 2024-05-14T00:00:00 to 2024-05-14T23:59:00
+  Units: W/m2
+  Size: (1440,)
+  Coordinates: satellite (1,)
+  Memory Usage: 30.242 KiB
+  Metadata:
+    source: https://www.ncei.noaa.gov/products/goes-1-15/space-weather-instruments; https://www.ncei.noaa.gov/products/goes-r-extreme-ultraviolet-xray-irradiance
+    references: Mothersbaugh, J., Machol, J., &amp; Zetterlund, E. (2025). README for science-quality GOES 8-15 XRS data. NOAA NCEI. https://www.ncei.noaa.gov/data/goes-space-environment-monitor/access/science/xrs/GOES_1-15_XRS_Science-Quality_Data_Readme.pdf; Machol, J. L., et al. (2026). GOES-R Series X-Ray Sensor (XRS): 2. On-orbit measurements and calibrations. Journal of Geophysical Research: Space Physics, 131, e2026JA035181. https://doi.org/10.1029/2026JA035181
+    cadence: PT1M
+    title: XRS avg1m of the primary GOES satellite
+    units: W/m2
+    long_name: XRS-B (0.1-0.8 nm) irradiance of the primary GOES satellite
+    license: These data may be redistributed and used without restriction.</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; coords(x, &quot;satellite&quot;)                                    # its satellite number at each sample</code><code class="nohighlight hljs ansi" style="display:block;">SpaceDataModel.DataVariable{Int64, 1, nothing, Vector{Int64}, Nothing, Dict{String, Any}}: <span class="sgr38_5" style="color:#00afaf">satellite</span>
+  Size: (1440,)
+  Memory Usage: 11.851 KiB
+  Metadata:
+    long_name: GOES satellite number</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; d = getdata(XRS[satellite = 16, datatype = &quot;flx1s&quot;], t0, t1)     # one satellite: all variables, by name</code><code class="nohighlight hljs ansi" style="display:block;">GOESData.L2Data with 19 entries:
+  &quot;xrsa_flux&quot;         =&gt; <span class="sgr38_5" style="color:#00afaf">xrsa_flux</span> [Time Range: 2024-05-14T00:00:00.931 to 2024…
+  &quot;xrsb_flux&quot;         =&gt; <span class="sgr38_5" style="color:#00afaf">xrsb_flux</span> [Time Range: 2024-05-14T00:00:00.931 to 2024…
+  &quot;xrsa1_flux&quot;        =&gt; <span class="sgr38_5" style="color:#00afaf">xrsa1_flux</span> [Time Range: 2024-05-14T00:00:00.931 to 202…
+  &quot;xrsa2_flux&quot;        =&gt; <span class="sgr38_5" style="color:#00afaf">xrsa2_flux</span> [Time Range: 2024-05-14T00:00:00.931 to 202…
+  &quot;xrsb1_flux&quot;        =&gt; <span class="sgr38_5" style="color:#00afaf">xrsb1_flux</span> [Time Range: 2024-05-14T00:00:00.931 to 202…
+  &quot;xrsb2_flux&quot;        =&gt; <span class="sgr38_5" style="color:#00afaf">xrsb2_flux</span> [Time Range: 2024-05-14T00:00:00.931 to 202…
+  &quot;xrsa_primary_chan&quot; =&gt; <span class="sgr38_5" style="color:#00afaf">xrsa_primary_chan</span> [Time Range: 2024-05-14T00:00:00.931…
+  ⋮                   =&gt; ⋮</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; keys(d), d[&quot;xrsa_flux&quot;]</code><code class="nohighlight hljs ansi" style="display:block;">([&quot;xrsa_flux&quot;, &quot;xrsb_flux&quot;, &quot;xrsa1_flux&quot;, &quot;xrsa2_flux&quot;, &quot;xrsb1_flux&quot;, &quot;xrsb2_flux&quot;, &quot;xrsa_primary_chan&quot;, &quot;xrsb_primary_chan&quot;, &quot;xrsa_flags&quot;, &quot;xrsb_flags&quot;, &quot;xrsa1_flags&quot;, &quot;xrsa2_flags&quot;, &quot;xrsb1_flags&quot;, &quot;xrsb2_flags&quot;, &quot;corrected_current_xrsa2&quot;, &quot;corrected_current_xrsb2&quot;, &quot;au_factor&quot;, &quot;roll_angle&quot;, &quot;yaw_flip_flag&quot;], <span class="sgr38_5" style="color:#00afaf">xrsa_flux</span> [Time Range: 2024-05-14T00:00:00.931 to 2024-05-14T23:59:59.172, Units: W/m2, Size: (86399,)])</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; getdata(MAG[satellite = 18][&quot;b_gsm&quot;], t0, t1)                    # 3 × ntimes, nT</code><code class="nohighlight hljs ansi" style="display:block;">SpaceDataModel.DataVariable{Float32, 2, 2, Matrix{Float32}, Vector{Dates.DateTime}, Dict{String, Any}}: <span class="sgr38_5" style="color:#00afaf">b_gsm</span>
+  Time Range: 2024-05-14T00:00:00 to 2024-05-14T23:59:00
+  Units: nT
+  Size: (3, 1440)
+  Memory Usage: 30.442 KiB
+  Metadata:
+    source: https://www.ncei.noaa.gov/products/goes-r-magnetometer
+    references: Loto&#39;aniu, P. T. M., Califf, S., Codrescu, S., &amp; Singer, H. J. (2018). GOES-R Series Magnetometer (MAG) Level 2 Products [Dataset]. NOAA NCEI. https://doi.org/10.25921/H2TQ-PC59
+    comments: Estimated ambient magnetometer data in Geocentric Solar Magnetospheric coordinates (x, y, z).
+    platform: GOES-18
+    units: nT
+    license: These data may be redistributed and used without restriction.
+    valid_min: -1024.0
+    valid_max: 1024.0
+    cadence: PT1M
+    title: GOES-18 MAG avg1m
+    doi: 10.25921/H2TQ-PC59
+    _FillValue: -9999.0
+    long_name: magnetic_field_geocentric_solar_magnetospheric</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; getdata(XRS[satellite = 16][&quot;xrsb_flux&quot;], t0, t1; mask = false)  # keep samples NOAA flags as bad</code><code class="nohighlight hljs ansi" style="display:block;">SpaceDataModel.DataVariable{Float32, 1, 1, Vector{Float32}, Vector{Dates.DateTime}, Dict{String, Any}}: <span class="sgr38_5" style="color:#00afaf">xrsb_flux</span>
+  Time Range: 2024-05-14T00:00:00 to 2024-05-14T23:59:00
+  Units: W/m2
+  Size: (1440,)
+  Memory Usage: 18.595 KiB
+  Metadata:
+    source: https://www.ncei.noaa.gov/products/goes-r-extreme-ultraviolet-xray-irradiance
+    references: Machol, J. L., et al. (2026). GOES-R Series X-Ray Sensor (XRS): 2. On-orbit measurements and calibrations. Journal of Geophysical Research: Space Physics, 131, e2026JA035181. https://doi.org/10.1029/2026JA035181
+    comments: Electron contamination has been removed. xrsb_flux =  xrsb_flux_observed - xrsb_flux_electrons
+    platform: GOES-16
+    units: W/m2
+    license: These data may be redistributed and used without restriction.
+    valid_min: 1.0e-9
+    valid_max: 0.2
+    cadence: PT1M
+    title: GOES-16 XRS avg1m
+    _FillValue: -9999.0
+    long_name: XRS-B primary average flux.
+    ancillary_variables: xrsb_flag xrsb_num xrsb_flag_excluded electron_correction_flag</code></pre><table><tr><th style="text-align: right">Instrument</th><th style="text-align: right"><code>satellite</code></th><th style="text-align: right"><code>datatype</code></th><th style="text-align: right">Main variables</th></tr><tr><td style="text-align: right"><code>XRS</code> (X-Ray Sensor)</td><td style="text-align: right"><code>&quot;primary&quot;</code> (default), 16–19, 8–15</td><td style="text-align: right"><code>avg1m</code> (default); <code>flx1s</code> (1 s, 16–19 only)</td><td style="text-align: right"><code>xrsa_flux</code> (0.05–0.4 nm), <code>xrsb_flux</code> (0.1–0.8 nm) irradiance, W/m²</td></tr><tr><td style="text-align: right"><code>MPSH</code> (MPS-HI)</td><td style="text-align: right">16–19</td><td style="text-align: right"><code>avg1m</code> (default), <code>avg5m</code></td><td style="text-align: right"><code>AvgDiffElectronFlux</code> (50 keV–4 MeV), <code>AvgDiffProtonFlux</code> (80 keV–12 MeV): channel × telescope × time; <code>AvgIntElectronFlux</code> (&gt;2 MeV)</td></tr><tr><td style="text-align: right"><code>SGPS</code> (solar and galactic protons)</td><td style="text-align: right">16–19</td><td style="text-align: right"><code>avg1m</code> (default), <code>avg5m</code></td><td style="text-align: right"><code>AvgDiffProtonFlux</code> (1–500 MeV): channel × sensor × time; <code>AvgIntProtonFlux</code> (&gt;500 MeV); <code>AvgDiffAlphaFlux</code> (2022-04-25 on)</td></tr><tr><td style="text-align: right"><code>MAG</code> (magnetometer)</td><td style="text-align: right">16–19</td><td style="text-align: right"><code>avg1m</code></td><td style="text-align: right"><code>b_gsm</code>, <code>b_gse</code>, <code>b_epn</code>, <code>b_eci</code>, <code>b_vdh</code>, <code>b_brf</code> (3 × time, nT), <code>b_total</code>, <code>b_quality</code></td></tr></table><p>GOES-16 data end 2025-04-07 and GOES-17 data in 2023; GOES-18 and -19 are current. <code>MAG</code>, <code>MPSH</code> and <code>SGPS</code> need a <code>satellite</code>.</p><ul><li><strong>Variables</strong>: NOAA&#39;s names and axis order, time last. Times are sample (averaging interval) starts. Metadata are NOAA&#39;s file attributes (<code>units</code>, <code>long_name</code>, <code>flag_meanings</code>, …) plus <code>source</code>, <code>references</code>, <code>doi</code>, <code>license</code>, <code>cadence</code>, <code>platform</code>. Per-channel quantities, such as the energies <code>DiffProtonEffectiveEnergy</code> (channel × telescope), are <code>coords(v, name)</code>. A variable missing from some product versions is a gap over those days (e.g. SGPS alphas before 2022-04-25).</li><li><strong>Missing data</strong>: float fill values are <code>NaN</code>; integer variables (flags, counts) are raw, their fill value in <code>_FillValue</code>. Unpublished days are gaps; a range without any published file throws <code>ArgumentError</code> (<code>available(ds, t0, t1)</code> lists published days), except <code>XRS[]</code>, which returns empty variables.</li><li><strong>Quality</strong>: by default, samples NOAA flags as bad are <code>NaN</code> (<code>mask = false</code> keeps them):<ul><li>XRS irradiances unless their channel&#39;s flag is NOAA&#39;s <code>good_data</code>: eclipse and bad data; also saturation (GOES 8–12), post-eclipse temperature recovery (GOES 13–15), and in <code>flx1s</code> any flag (particle spike, calibration, off-point, …). Interpolated <code>avg1m</code> samples are kept.</li><li>MAG <code>b_*</code> where <code>b_quality</code> is bad; degraded samples, e.g. arcjet firings, are kept.</li><li>MPSH and SGPS: none; their averages already exclude invalid 1-s samples, and <code>*DQF*Sum</code> count flagged ones.</li></ul></li><li><strong>Electron contamination</strong> of GOES-R XRS is removed in <code>avg1m</code> <code>xrs*_flux</code> (<code>*_observed</code> is uncorrected, <code>*_electrons</code> the estimate); <code>electron_correction_flag</code> marks where it is significant. GOES-R XRS is not corrected for protons during strong SEP events.</li></ul><h2 id="Continuous-XRS:-the-primary-satellite"><a class="docs-heading-anchor" href="#Continuous-XRS:-the-primary-satellite">Continuous XRS: the primary satellite</a><a id="Continuous-XRS:-the-primary-satellite-1"></a><a class="docs-heading-anchor-permalink" href="#Continuous-XRS:-the-primary-satellite" title="Permalink"></a></h2><p><code>XRS[]</code> is the <code>avg1m</code> <code>xrsa_flux</code> and <code>xrsb_flux</code> of NCEI&#39;s primary XRS satellite at each time, 1995 on: GOES-8 to -15, GOES-16 from 2017-02-07, GOES-18 from 2025-04-07 (Table 11 of the <a href="https://www.ncei.noaa.gov/data/goes-space-environment-monitor/access/science/xrs/GOES_1-15_XRS_Science-Quality_Data_Readme.pdf">GOES 8–15 XRS readme</a>). Each variable carries the satellite of each sample as its coordinate <code>satellite</code>.</p><ul><li>The primary&#39;s flagged samples, such as daily eclipses of up to 70 min near equinoxes, stay <code>NaN</code>; the secondary satellite (<code>XRS[satellite = …]</code>) can fill them.</li><li>NCEI&#39;s flare report designates satellites differently in 2017-02 to 2019-12 (GOES-15) and 2007-04 to 2008-02 (GOES-10), following operations.</li></ul><p>GOES 8–15 data (<code>XRS[satellite = 8…15]</code>) are NCEI&#39;s reprocessed science-quality 1-minute averages: true irradiances, as GOES-R&#39;s, without the legacy operational scaling (0.7 for XRS-B, 0.85 for XRS-A) — so the 2017-09-06 X9.3 flare is 1.33e-3 W/m² (X13) here. Remaining differences: GOES 8–15 XRS-A is about 0.78 of GOES-16&#39;s (NCEI suspects the older calibration); NCEI recommends GOES-13 only for gap filling; GOES 8–12 sit at their minimum irradiance outside flares in parts of 2007–2009. Only 1-minute averages are provided (no 2–3 s data).</p><p>Not here: MAG 10 Hz data (CDAWeb <code>DN_MAGN-L2-HIRES_G08</code> … <code>_G19</code>, same files, via CDAWeb.jl); GOES-R EUVS and SUVI; per-satellite flare summaries (<code>xrsf-l2-flsum</code>).</p><h2 id="Flare-report"><a class="docs-heading-anchor" href="#Flare-report">Flare report</a><a id="Flare-report-1"></a><a class="docs-heading-anchor-permalink" href="#Flare-report" title="Permalink"></a></h2><pre><code class="language-julia-repl hljs" style="display:block;">julia&gt; f = FLARES(&quot;2024-05-01&quot;, &quot;2024-06-01&quot;)</code><code class="nohighlight hljs ansi" style="display:block;">402-element Vector{@NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}}:
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-01T10:49:00&quot;), Dates.DateTime(&quot;2024-05-01T10:56:00&quot;), Dates.DateTime(&quot;2024-05-01T11:03:00&quot;), &quot;C1.7&quot;, 1.713e-6, 16, 1.142e-6, 0.0009765, 0.00141, 13663, missing, missing, missing, -24.799984, 26.896036, -357.3762, 486.39078, 1, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-01T14:17:00&quot;), Dates.DateTime(&quot;2024-05-01T14:32:00&quot;), missing, &quot;M1.8&quot;, 1.861e-5, 16, 8.935e-7, 0.0109, missing, 13654, 75.0, -5.0, &quot;HOL&quot;, 75.03151, -7.055699, 913.7409, -99.35897, 1, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-01T14:37:00&quot;), Dates.DateTime(&quot;2024-05-01T14:44:00&quot;), Dates.DateTime(&quot;2024-05-01T14:47:00&quot;), &quot;M1.9&quot;, 1.944e-5, 16, 1.661e-5, 0.01192, 0.01289, missing, missing, missing, missing, 76.44167, -6.289706, 920.8104, -88.312546, 2, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-01T17:01:00&quot;), Dates.DateTime(&quot;2024-05-01T17:11:00&quot;), Dates.DateTime(&quot;2024-05-01T17:17:00&quot;), &quot;C3.7&quot;, 3.711e-6, 16, 2.119e-6, 0.002473, 0.003187, 13663, -26.0, 24.0, &quot;HOL&quot;, -29.710308, 23.486994, -434.20987, 433.82156, 1, false))
+ ⋮
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-31T18:02:00&quot;), Dates.DateTime(&quot;2024-05-31T18:08:00&quot;), Dates.DateTime(&quot;2024-05-31T18:24:00&quot;), &quot;C3.4&quot;, 3.458e-6, 16, 2.554e-6, 0.00181, 0.004503, 13697, missing, missing, missing, -25.198923, 1.968961, -404.20767, 42.66688, 1, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-31T20:13:00&quot;), Dates.DateTime(&quot;2024-05-31T20:26:00&quot;), Dates.DateTime(&quot;2024-05-31T20:44:00&quot;), &quot;C3.5&quot;, 3.585e-6, 16, 2.274e-6, 0.003063, 0.006154, 13697, missing, missing, missing, -31.926287, -13.254752, -488.7925, -208.70618, 1, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-31T21:52:00&quot;), Dates.DateTime(&quot;2024-05-31T22:03:00&quot;), Dates.DateTime(&quot;2024-05-31T22:08:00&quot;), &quot;X1.1&quot;, 0.0001166, 16, 2.444e-6, 0.03493, 0.04512, 13697, -32.0, -17.0, &quot;HOL&quot;, -35.24271, -20.11913, -514.374, -318.2701, 1, false))</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; filter(r -&gt; startswith(r.class, &quot;X&quot;), f)</code><code class="nohighlight hljs ansi" style="display:block;">21-element Vector{@NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}}:
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-03T02:11:00&quot;), Dates.DateTime(&quot;2024-05-03T02:22:00&quot;), Dates.DateTime(&quot;2024-05-03T02:26:00&quot;), &quot;X1.6&quot;, 0.0001643, 18, 2.38e-6, 0.04948, 0.05824, 13663, -7.0, 25.0, &quot;LEA&quot;, -4.559753, 27.419157, -67.412384, 496.86288, 3, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-05T05:47:00&quot;), Dates.DateTime(&quot;2024-05-05T06:01:00&quot;), Dates.DateTime(&quot;2024-05-05T06:06:00&quot;), &quot;X1.3&quot;, 0.0001302, 16, 5.465e-6, 0.05215, 0.06314, 13663, 10.0, 26.0, &quot;LEA&quot;, 21.029593, 21.050272, 319.74606, 396.02972, 2, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-05T11:41:00&quot;), Dates.DateTime(&quot;2024-05-05T11:54:00&quot;), Dates.DateTime(&quot;2024-05-05T12:15:00&quot;), &quot;X1.2&quot;, 0.0001273, 16, 7.691e-6, 0.06625, 0.1652, 13663, 22.0, 26.0, &quot;SVI&quot;, 23.566322, 22.10048, 353.61145, 410.4967, 1, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-06T05:38:00&quot;), Dates.DateTime(&quot;2024-05-06T06:35:00&quot;), Dates.DateTime(&quot;2024-05-06T06:46:00&quot;), &quot;X4.4&quot;, 0.0004463, 16, 1.117e-5, 0.3837, 0.5306, 13663, 32.0, 24.0, &quot;LEA&quot;, 33.401268, 21.431883, 488.9083, 394.5103, 2, false))
+ ⋮
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-27T06:49:00&quot;), Dates.DateTime(&quot;2024-05-27T07:08:00&quot;), Dates.DateTime(&quot;2024-05-27T07:24:00&quot;), &quot;X2.8&quot;, 0.000286, 16, 2.838e-6, 0.1679, 0.3286, 13697, missing, missing, missing, missing, missing, -905.3321, -334.86038, 1, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-29T14:11:00&quot;), Dates.DateTime(&quot;2024-05-29T14:37:00&quot;), Dates.DateTime(&quot;2024-05-29T15:38:00&quot;), &quot;X1.4&quot;, 0.0001425, 16, 1.176e-5, 0.1516, 0.5456, 13697, -66.0, -21.0, &quot;SVI&quot;, -70.46575, -21.080475, -833.3854, -336.03955, 1, false))
+ @NamedTuple{start::Dates.DateTime, peak::Dates.DateTime, stop::Union{Missing, Dates.DateTime}, class::String, peak_flux::Float64, satellite::Int64, background_flux::Union{Missing, Float64}, fluence_to_peak::Union{Missing, Float64}, fluence::Union{Missing, Float64}, active_region::Union{Missing, Int64}, swpc_lon::Union{Missing, Float64}, swpc_lat::Union{Missing, Float64}, swpc_location_source::Union{Missing, String}, xrs_lon::Union{Missing, Float64}, xrs_lat::Union{Missing, Float64}, xrs_hpc_x::Union{Missing, Float64}, xrs_hpc_y::Union{Missing, Float64}, sequence::Union{Missing, Int64}, saturated::Bool}((Dates.DateTime(&quot;2024-05-31T21:52:00&quot;), Dates.DateTime(&quot;2024-05-31T22:03:00&quot;), Dates.DateTime(&quot;2024-05-31T22:08:00&quot;), &quot;X1.1&quot;, 0.0001166, 16, 2.444e-6, 0.03493, 0.04512, 13697, -32.0, -17.0, &quot;HOL&quot;, -35.24271, -20.11913, -514.374, -318.2701, 1, false))</code><br/><code class="language-julia-repl hljs" style="display:block;">julia&gt; flareclass(8.688e-4), flareflux(&quot;M1.2&quot;)       # &quot;X8.6&quot;, 1.2e-5</code><code class="nohighlight hljs ansi" style="display:block;">(&quot;X8.6&quot;, 1.2e-5)</code></pre><p><code>FLARES</code> is NCEI&#39;s <a href="https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes/goes16/l2/docs/GOES_Flare_Report_ReadMe.pdf">GOES flare report</a> (GOES-8 to -19, 1995 on, updated daily): one row per flare, from the primary satellite&#39;s science data where it saw the flare. <code>getdata(FLARES, t0, t1)</code> returns a <code>Vector</code> of <code>NamedTuple</code> rows, the flares whose <code>start</code> is in <code>[t0, t1)</code>, sorted by <code>start</code>. Times are UTC; absent values are <code>missing</code>.</p><table><tr><th style="text-align: right">Field</th><th style="text-align: right"></th></tr><tr><td style="text-align: right"><code>start</code>, <code>peak</code>, <code>stop</code></td><td style="text-align: right">1-min resolution; <code>stop</code> is when the XRS-B flux has fallen halfway from peak to background (<code>missing</code>, e.g. when the next flare began first)</td></tr><tr><td style="text-align: right"><code>class</code></td><td style="text-align: right">NOAA class, e.g. <code>&quot;X8.6&quot;</code></td></tr><tr><td style="text-align: right"><code>peak_flux</code></td><td style="text-align: right">1-min XRS-B peak irradiance, W/m², to 4 significant digits</td></tr><tr><td style="text-align: right"><code>satellite</code></td><td style="text-align: right">GOES number</td></tr><tr><td style="text-align: right"><code>background_flux</code></td><td style="text-align: right">XRS-B at <code>start</code>, W/m²</td></tr><tr><td style="text-align: right"><code>fluence_to_peak</code>, <code>fluence</code></td><td style="text-align: right">XRS-B integrated from <code>start</code> to <code>peak</code>, to <code>stop</code>, J/m²</td></tr><tr><td style="text-align: right"><code>active_region</code></td><td style="text-align: right">NOAA region number, e.g. 13664</td></tr><tr><td style="text-align: right"><code>swpc_lon</code>, <code>swpc_lat</code>, <code>swpc_location_source</code></td><td style="text-align: right">heliographic Stonyhurst location, degrees, from SWPC event reports, mostly optical observatories (<code>&quot;HOL&quot;</code>, <code>&quot;LEA&quot;</code>, …)</td></tr><tr><td style="text-align: right"><code>xrs_lon</code>, <code>xrs_lat</code>, <code>xrs_hpc_x</code>, <code>xrs_hpc_y</code></td><td style="text-align: right">GOES-R XRS location (2017 on, C-class and above): Stonyhurst degrees (on disk only), helioprojective arcsec</td></tr><tr><td style="text-align: right"><code>sequence</code></td><td style="text-align: right">position in a sequence of flares each starting before the previous ended</td></tr><tr><td style="text-align: right"><code>saturated</code></td><td style="text-align: right">XRS saturated at the peak (4 flares, 2001–2005): <code>peak_flux</code> is a lower bound</td></tr></table><p>Classes before GOES-16 are those of the science data, not the scaled operational ones (see GOES 8–15 above).</p><p>Cached locally; recent data are refreshed automatically, <code>getdata(...; update = true)</code> forces a download.</p><p><code>flareclass(flux)</code> is the class of a peak XRS-B irradiance in W/m², the mantissa truncated as NOAA does (<code>4.19e-5</code> is <code>&quot;M4.1&quot;</code>; <code>2.46e-3</code> is <code>&quot;X24.6&quot;</code>; below 1e-8, <code>&quot;A0.5&quot;</code>). <code>flareflux(class)</code> is its lower bound in W/m² (<code>&quot;M1.2&quot;</code> is <code>1.2e-5</code>, <code>&quot;X&quot;</code> is <code>1e-4</code>). For report rows, <code>class</code> is authoritative: NOAA classed the unrounded irradiance, so <code>flareclass(r.peak_flux)</code> is 0.1 higher for about 1% of rows.</p><h2 id="References"><a class="docs-heading-anchor" href="#References">References</a><a id="References-1"></a><a class="docs-heading-anchor-permalink" href="#References" title="Permalink"></a></h2><ul><li><a href="https://cires-stp.github.io/goesr-spwx-examples/index.html">GOES-R Space Weather Examples</a></li></ul></article><nav class="docs-footer"><a class="docs-footer-nextpage" href="example/">Example: X8.6 flare »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 5 December 2026 07:20">Saturday 5 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
