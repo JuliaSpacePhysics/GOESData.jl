@@ -1,0 +1,1 @@
+- `MAG`, `MPSH` and `SGPS` read from NOAA's new archive, `archive.data.noaa.gov`: the old host dropped MAG and drops MPS-HI and SGPS after 2026-12-31.
