@@ -2,13 +2,16 @@ module GOESData
 using SpaceDataModel: getdata, getmeta, available, times, coords, units
 export getdata, getmeta, available, times, coords, units
 using Dates
-using SpaceDataModel: SpaceDataModel, DataSource, DataVariable, Dataset, Archive, Registry, FilePattern, trygetdata, remotefiles, localize, resolve_url, datadir
+using SpaceDataModel: SpaceDataModel, DataSource, DataVariable, Dataset, Archive, Registry, FilePattern, S3Listing, trygetdata, remotefiles, localize, resolve_url, datadir
 using NCDatasets: NCDatasets, NCDataset, dimnames
 _attrs(kv) = Dict{String, Any}(String(k) => v for (k, v) in pairs(kv))
 
 export XRS, MPSH, SGPS, MAG, FLARES, flareclass, flareflux
 
 const NGDC = "https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes"
+# NCEI's S3 bucket of GOES-R MAG and SEISS (MPS-HI, SGPS) data; XRS data and the flare report are only at `NGDC`.
+const SPACEWEATHER = "https://archive.data.noaa.gov/satellite-spaceweather/"
+_spaceweather(dir) = (; root = id -> "$(SPACEWEATHER)GOES-R/GOES-$id/$dir", list = S3Listing(SPACEWEATHER))
 const GOESR_IDS = 16:19
 
 # Samples of variable `v` are bad where its flag variable `flag(v, names)` (`nothing`: none) has the CF flag `meaning`
@@ -182,13 +185,14 @@ const MAG_QUALITY = Quality((name, names) -> startswith(name, "b_") && name != "
 
 # Every GOES-R L2 product shares one layout. The instrument abbreviation repeats in the directory and
 # the file name; science-quality products carry a `_science` directory suffix and the `sci_` prefix.
-function _goesr(instrument, stem, datatypes; science = true, prefix = science ? "sci" : "dn", quality = nothing, metadata)
+# `root(id)` is the directory holding a satellite's products
+function _goesr(instrument, stem, datatypes; root, list = nothing, science = true, prefix = science ? "sci" : "dn", quality = nothing, metadata)
     rows = Dataset[]
     for id in GOESR_IDS, datatype in datatypes
         dir = science ? "$stem-l2-$(datatype)_science" : "$stem-l2-$datatype"
-        pattern = FilePattern("$NGDC/goes$id/l2/data/$dir/{t:yyyy}/{t:mm}/$(prefix)_$stem-l2-$(datatype)_g$(id)_d{t:yyyymmdd}_v{version}.nc")
+        pattern = FilePattern("$(root(id))/$dir/{t:yyyy}/{t:mm}/$(prefix)_$stem-l2-$(datatype)_g$(id)_d{t:yyyymmdd}_v{version}.nc")
         meta = merge(_attrs(metadata), Dict("title" => "GOES-$id $instrument $datatype", "platform" => "GOES-$id", "cadence" => CADENCE[datatype]))
-        push!(rows, Dataset("GOES-$id $instrument $datatype", Archive(pattern, L2Reader(quality, meta)); selectors = (; satellite = id, datatype), metadata = meta))
+        push!(rows, Dataset("GOES-$id $instrument $datatype", Archive(pattern, L2Reader(quality, meta); list); selectors = (; satellite = id, datatype), metadata = meta))
     end
     return rows
 end
@@ -300,7 +304,7 @@ function _read(d::ScheduledData, name)
     return DataVariable(data; time, coords = (1 => sat,), name, metadata)
 end
 
-const _XRS_ROWS = vcat(map(_legacy_xrs, LEGACY_IDS), _goesr("XRS", "xrsf", ("avg1m", "flx1s"); quality = XRS_QUALITY, metadata = XRS_METADATA))
+const _XRS_ROWS = vcat(map(_legacy_xrs, LEGACY_IDS), _goesr("XRS", "xrsf", ("avg1m", "flx1s"); root = id -> "$NGDC/goes$id/l2/data", quality = XRS_QUALITY, metadata = XRS_METADATA))
 
 function _scheduled_xrs(role, f, datatype)
     sources = Dict{Int, Archive}(parse(Int, ds.selectors.satellite) => ds.source for ds in _XRS_ROWS if ds.selectors.datatype == datatype)
@@ -324,7 +328,7 @@ const _XRS_ROLES = [
 const XRS = Registry("XRS", [_XRS_ROLES; _XRS_ROWS]; defaults = (; satellite = "primary", datatype = "avg1m"))
 
 const MPSH = Registry(
-    "MPSH", _goesr("MPS-HI", "mpsh", ("avg1m", "avg5m"); metadata = (;
+    "MPSH", _goesr("MPS-HI", "mpsh", ("avg1m", "avg5m"); _spaceweather("SEISS")..., metadata = (;
         source = "https://www.ncei.noaa.gov/products/goes-r-space-environment-in-situ", doi = "10.25921/WC4V-EW90", license = LICENSE,
         references = "Kress, B. T., Rodriguez, J. V., & Codrescu, S. (2018). GOES-R Series Space Environment In-Situ Suite (SEISS) Level 2 Products [Dataset]. NOAA NCEI. https://doi.org/10.25921/WC4V-EW90",
     )); defaults = (; datatype = "avg1m")
@@ -333,14 +337,14 @@ const MPSH = Registry(
 # NCEI's SGPS directories hold `dn_` avg1m files (v1-v2) until 2022-04-30 and `sci_` files (v3) from 2022-04-25;
 # avg5m files are all `sci_` (v1-v3). The versions differ in variables and time variable.
 const SGPS = Registry(
-    "SGPS", _goesr("SGPS", "sgps", ("avg1m", "avg5m"); science = false, prefix = "{sci,dn}", metadata = (;
+    "SGPS", _goesr("SGPS", "sgps", ("avg1m", "avg5m"); _spaceweather("SEISS")..., science = false, prefix = "{sci,dn}", metadata = (;
         source = "https://www.ncei.noaa.gov/products/goes-r-space-environment-in-situ", doi = "10.25921/WC4V-EW90", license = LICENSE,
         references = "Kress, B. T., et al. (2021). Observations from NOAA's newest solar proton sensor. Space Weather, 19, e2021SW002750. https://doi.org/10.1029/2021SW002750",
     )); defaults = (; datatype = "avg1m")
 )
 
 const MAG = Registry(
-    "MAG", _goesr("MAG", "magn", ("avg1m",); science = false, quality = MAG_QUALITY, metadata = (;
+    "MAG", _goesr("MAG", "magn", ("avg1m",); _spaceweather("MAG")..., science = false, quality = MAG_QUALITY, metadata = (;
         source = "https://www.ncei.noaa.gov/products/goes-r-magnetometer", doi = "10.25921/H2TQ-PC59", license = LICENSE,
         references = "Loto'aniu, P. T. M., Califf, S., Codrescu, S., & Singer, H. J. (2018). GOES-R Series Magnetometer (MAG) Level 2 Products [Dataset]. NOAA NCEI. https://doi.org/10.25921/H2TQ-PC59",
     )); defaults = (; datatype = "avg1m")
