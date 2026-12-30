@@ -1,4 +1,5 @@
 using GOESData
+using SpaceDataModel: remotefiles
 using SpaceDataModel.Testing: test_dataset
 using Test
 using Aqua
@@ -20,33 +21,36 @@ end
     b = getdata(XRS[satellite = 16]["xrsb_flux"], t0, t1)
     @test times(b)[argmax(b)] == DateTime(2024, 5, 14, 16, 51)
     @test maximum(b) ≈ 8.688e-4 rtol = 1.0e-3
-    @test units(b) == "W/m2"
+    @test units(b) == "W/m2" && getmeta(XRS[satellite = 16])["platform"] == "GOES-16"
 
     # Equinox: GOES-16 is in Earth's shadow around 05 UT; NOAA flags eclipse (bit 1) and bad data (bit 2) as not good_data
     d = getdata(XRS[satellite = 16], Date(2020, 3, 20), Date(2020, 3, 21))
     x = d["xrsb_flux"]
-    @test isnan.(x) == (d["xrsb_flag"] .& 0x03 .!= 0)
-    @test all(t -> Time(4) < Time(t) < Time(6), times(x)[isnan.(x)])
+    @test isnan.(x) == (d["xrsb_flag"] .& 0x03 .!= 0) && all(t -> Time(4) < Time(t) < Time(6), times(x)[isnan.(x)])
     @test !any(isnan, getdata(XRS[satellite = 16]["xrsb_flux"], Date(2020, 3, 20), Date(2020, 3, 21); mask = false))
 
     # On 2025-04-07 00:00 primary changed GOES-16 -> GOES-18 and secondary GOES-18 -> GOES-19
-    x = getdata(XRS[]["xrsb_flux"], DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1))
-    @test coords(x, "satellite") == ifelse.(times(x) .< DateTime(2025, 4, 7), 16, 18) && length(x) == 120
-    test_dataset(XRS[], "xrsb_flux", DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1); empty = (DateTime(1980), DateTime(1981)))
-    s = getdata(XRS[satellite = "secondary"]["xrsb_flux"], DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1))
-    @test coords(s, "satellite") == ifelse.(times(s) .< DateTime(2025, 4, 7), 18, 19) && length(s) == 120
-    # 2008-03 has no designated secondary satellite
-    test_dataset(XRS[satellite = "secondary"], "xrsb_flux", DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1); empty = (DateTime(2008, 3, 1), DateTime(2008, 3, 2)))
-    @test available(XRS[], Date(2025, 4, 6), Date(2025, 4, 8)) == [DateTime(2025, 4, 6), DateTime(2025, 4, 7)]
-    @test available(XRS[satellite = "secondary"], Date(2025, 4, 6), Date(2025, 4, 8)) == [DateTime(2025, 4, 6), DateTime(2025, 4, 7)]
-    # 1-second primary/secondary XRS (GOES-R only; legacy ranges return empty)
+    t0, t1 = DateTime(2025, 4, 6, 23), DateTime(2025, 4, 7, 1)
+    test_dataset(XRS[], "xrsb_flux", t0, t1; empty = (DateTime(1980), DateTime(1981)))
+    for (ds, sats) in (XRS[] => (16, 18), XRS[satellite = "secondary"] => (18, 19))
+        v = getdata(ds["xrsb_flux"], t0, t1)
+        @test coords(v, "satellite") == ifelse.(times(v) .< DateTime(2025, 4, 7), sats[1], sats[2]) && length(v) == 120
+        @test available(ds, Date(2025, 4, 6), Date(2025, 4, 8)) == [DateTime(2025, 4, 6), DateTime(2025, 4, 7)]
+        urls = remotefiles(ds, Date(2025, 4, 6), Date(2025, 4, 8))
+        @test length(urls) == 2 && occursin("_g$(sats[1])_d20250406_", urls[1]) && occursin("_g$(sats[2])_d20250407_", urls[2])
+    end
+    # 2008-03 has no designated secondary satellite; flx1s is GOES-R only
+    @test isempty(getdata(XRS[satellite = "secondary"]["xrsb_flux"], Date(2008, 3, 1), Date(2008, 3, 2)))
     p1s = getdata(XRS[datatype = "flx1s"]["xrsb_flux"], DateTime(2024, 5, 14, 16, 50), DateTime(2024, 5, 14, 16, 52))
     s1s = getdata(XRS[satellite = "secondary", datatype = "flx1s"]["xrsb_flux"], DateTime(2024, 5, 14, 16, 50), DateTime(2024, 5, 14, 16, 52))
     @test all(==(16), coords(p1s, "satellite")) && all(==(18), coords(s1s, "satellite")) && length(p1s) == 120 && length(s1s) == 120
     @test isempty(getdata(XRS[datatype = "flx1s"]["xrsb_flux"], Date(2015, 1, 1), Date(2015, 1, 2)))
 
-    # X9.3 flare of 2017-09-06 in GOES-15 operational data, which were scaled by 0.7 for XRS-B; science data are not
-    @test maximum(getdata(XRS[satellite = 15]["xrsb_flux"], DateTime(2017, 9, 6, 11), DateTime(2017, 9, 6, 13))) ≈ 9.3e-4 / 0.7 rtol = 0.02
+    # X9.3 flare of 2017-09-06 in GOES-15 operational data (scaled by 0.7; science data are not); peak at 12:02
+    x = getdata(XRS[satellite = 15]["xrsb_flux"], DateTime(2017, 9, 6, 11), DateTime(2017, 9, 6, 13))
+    @test maximum(x) ≈ 9.3e-4 / 0.7 rtol = 0.02
+    @test times(x)[argmax(x)] == DateTime(2017, 9, 6, 12, 2)
+    @test occursin("/goes08/", only(remotefiles(XRS[satellite = 8], Date(2000, 1, 1), Date(2000, 1, 2))))
 
     # NCEI flare report: the X8.6 flare of 2024-05-14 from AR 13664
     ev = FLARES(Date(2024, 5, 14), Date(2024, 5, 15))
@@ -66,8 +70,7 @@ end
     @test size(p) == (11, 5, 60) && size(coords(p, "DiffProtonEffectiveEnergy")) == (11, 5)
 
     # SGPS avg1m: `dn_` files (v1-v2, time `L2_SciData_TimeStamp`) until 2022-04-24, `sci_` (v3, time `time`, alphas) after
-    test_dataset(SGPS[satellite = 18], "AvgDiffProtonFlux", DateTime(2024, 5, 11), DateTime(2024, 5, 11, 2))
-    test_dataset(SGPS[satellite = 16], "AvgDiffProtonFlux", DateTime(2021, 10, 28, 15), DateTime(2021, 10, 28, 17))
+    test_dataset(SGPS[satellite = 16], "AvgDiffProtonFlux", Date(2022, 4, 24), Date(2022, 4, 26))
     d = getdata(SGPS[satellite = 16], Date(2022, 4, 24), Date(2022, 4, 26))
     @test size(d["AvgDiffProtonFlux"]) == (13, 2, 2880) && first(times(d["AvgDiffAlphaFlux"])) == DateTime(2022, 4, 25)
 
