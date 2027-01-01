@@ -2,20 +2,43 @@
 
 Space environment data of the Geostationary Operational Environmental Satellites (GOES): solar X-ray irradiance, energetic particle fluxes, magnetic field, and NOAA's flare report.
 
-L2 products from [NOAA NCEI](https://www.ngdc.noaa.gov/stp/satellite/goes-r.html): science-quality for XRS and MPS-HI. Each instrument's datasets are selected by `satellite` and `datatype` (`keys(XRS)` lists them):
+L2 products from [NOAA NCEI](https://www.ngdc.noaa.gov/stp/satellite/goes-r.html): science-quality for XRS and MPS-HI.
+
+## Quickstart
 
 ```julia
-using GOESData  # XRS, MPSH, SGPS, MAG, FLARES, flareclass, flareflux,
-                # and SpaceDataModel's getdata, getmeta, available, times, coords, units
-using Dates
+using Pkg; Pkg.add("GOESData")
+using GOESData, Dates
 
+# X-class flares of one day, from NOAA's flare report
 t0, t1 = DateTime(2024, 5, 14), DateTime(2024, 5, 15)
-x = getdata(XRS[]["xrsb_flux"], t0, t1)                   # XRS-B of the primary satellite, 1-min, W/m^2
-coords(x, "satellite")                                    # its satellite number at each sample
-d = getdata(XRS[satellite = 16, datatype = "flx1s"], t0, t1)     # one satellite: all variables, by name
-keys(d), d["xrsa_flux"]
-getdata(MAG[satellite = 18]["b_gsm"], t0, t1)                    # 3 × ntimes, nT
-getdata(XRS[satellite = 16]["xrsb_flux"], t0, t1; mask = false)  # keep samples NOAA flags as bad
+flares = getdata(FLARES, t0, t1)
+[(; f.peak, f.class, f.active_region) for f in flares if startswith(f.class, "X")]
+
+# The strongest one in the X-ray irradiance: XRS-B (0.1–0.8 nm) of the primary satellite, 1-min averages
+xrsb = getdata(XRS[]["xrsb_flux"], t0, t1)
+peak, i = findmax(xrsb)
+peak, units(xrsb)
+times(xrsb)[i], flareclass(peak)
+coords(xrsb, "satellite")[i]                       # the primary satellite at that time
+
+# Magnetic field at GOES-18, 3 × time
+b = getdata(MAG[satellite = 18]["b_gsm"], t0, t1)
+size(b), units(b)
+```
+
+See the [example](docs/src/example.md) for a plot of this flare with protons and the magnetic field.
+
+## Datasets
+
+Besides the instruments below, GOESData exports `FLARES`, `flareclass`, `flareflux`, and SpaceDataModel's `getdata`, `getmeta`, `available`, `times`, `coords` and `units`.
+Each instrument's datasets are selected by `satellite` and `datatype` (`keys(XRS)` lists them):
+
+```julia
+d = getdata(XRS[satellite = 16, datatype = "flx1s"], t0, t1)     # one satellite at 1 s: all variables
+keys(d)
+size(d["xrsb_flux"])
+getdata(XRS[satellite = 16]["xrsb_flux"], t0, t1; mask = false); # keep samples NOAA flags as bad
 ```
 
 | Instrument | `satellite` | `datatype` | Main variables |
@@ -49,9 +72,9 @@ Not here: MAG 10 Hz data (CDAWeb `DN_MAGN-L2-HIRES_G08` … `_G19`, same files, 
 ## Flare report
 
 ```julia
-f = FLARES("2024-05-01", "2024-06-01")
-filter(r -> startswith(r.class, "X"), f)
-flareclass(8.688e-4), flareflux("M1.2")       # "X8.6", 1.2e-5
+may = FLARES("2024-05-01", "2024-06-01")
+count(f -> startswith(f.class, "X"), may)
+flareclass(8.688e-4), flareflux("M1.2")
 ```
 
 `FLARES` is NCEI's [GOES flare report](https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes/goes16/l2/docs/GOES_Flare_Report_ReadMe.pdf) (GOES-8 to -19, 1995 on, updated daily): one row per flare, from the primary satellite's science data where it saw the flare.
